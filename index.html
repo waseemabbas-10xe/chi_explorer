@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AMBA 5 CHI — Ultimate Transaction Flow Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800;900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#05070c;--s1:#0b0e16;--s2:#10141e;--s3:#171d2b;--s4:#1f2738;--s5:#283348;
+  --border:#1a2235;--border2:#253050;--border3:#304070;
+  --t1:#e4eaf4;--t2:#96a4be;--t3:#647590;--t4:#4a5970;
+  --req:#10b981;--snp:#f472b6;--dat:#38bdf8;--rsp:#a78bfa;
+  --rn:#10b981;--hn:#38bdf8;--hni:#f59e0b;--sn:#a78bfa;--sni:#ef4444;--mn:#fbbf24;
+  --warn:#f59e0b;--err:#ef4444;--ok:#10b981;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;font-size:14.5px}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--t1);line-height:1.7;overflow-x:hidden}
+::selection{background:rgba(16,185,129,.3)}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+.topnav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(5,7,12,.92);backdrop-filter:blur(24px);border-bottom:1px solid var(--border);height:50px;display:flex;align-items:center;padding:0 1.5rem;justify-content:space-between}
+.brand{font-family:'Instrument Serif',serif;font-size:1.25rem;background:linear-gradient(90deg,var(--rn),var(--dat));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.brand em{font-style:italic;-webkit-text-fill-color:var(--t3);font-size:.75rem;margin-left:.5rem}
+.topnav-links{display:flex;gap:.2rem;flex-wrap:wrap}
+.topnav-links a{color:var(--t3);text-decoration:none;font-size:.7rem;padding:.3rem .6rem;border-radius:5px;transition:.2s;font-weight:500}
+.topnav-links a:hover{color:var(--t1);background:var(--s2)}
+.topnav-links a.active{color:var(--rn);background:rgba(16,185,129,.1)}
+
+.app{display:flex;margin-top:50px;min-height:calc(100vh - 50px)}
+
+/* SIDEBAR */
+.sidebar{width:250px;min-width:250px;background:var(--s1);border-right:1px solid var(--border);overflow-y:auto;position:sticky;top:50px;height:calc(100vh - 50px);padding:.5rem 0}
+.sb-sec{padding:.3rem .8rem}
+.sb-title{font-size:.55rem;text-transform:uppercase;letter-spacing:.12em;color:var(--t4);font-weight:700;margin-bottom:.2rem;padding-left:.3rem;margin-top:.6rem}
+.sb-item{display:flex;align-items:center;gap:.45rem;padding:.38rem .6rem;border-radius:6px;cursor:pointer;font-size:.73rem;color:var(--t2);margin-bottom:1px;user-select:none;transition:.15s}
+.sb-item:hover{background:var(--s2);color:var(--t1)}
+.sb-item.active{background:rgba(16,185,129,.1);color:var(--rn);font-weight:600}
+.sb-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.sb-count{margin-left:auto;font-size:.55rem;background:var(--s3);padding:.1rem .35rem;border-radius:3px;color:var(--t4);font-family:'JetBrains Mono',monospace}
+.d-req{background:var(--req)}.d-snp{background:var(--snp)}.d-dat{background:var(--dat)}.d-rsp{background:var(--rsp)}.d-hn{background:var(--hn)}.d-hni{background:var(--hni)}.d-sn{background:var(--sn)}.d-sni{background:var(--sni)}.d-mn{background:var(--mn)}.d-rn{background:var(--rn)}
+
+/* MAIN */
+.main{flex:1;padding:1.8rem 2.2rem;max-width:1100px}
+.pg-title{font-family:'Instrument Serif',serif;font-size:1.9rem;margin-bottom:.25rem}
+.pg-sub{color:var(--t3);font-size:.82rem;margin-bottom:1.5rem;max-width:800px;line-height:1.7}
+
+/* LEGEND */
+.legend{display:flex;gap:1rem;flex-wrap:wrap;padding:.6rem .8rem;background:var(--s2);border-radius:7px;margin-bottom:1.2rem;font-size:.65rem;color:var(--t3);border:1px solid var(--border)}
+.leg-item{display:flex;align-items:center;gap:.3rem}
+.leg-line{width:18px;height:2px;border-radius:1px}
+
+/* FLOW CARD */
+.fc{background:var(--s1);border:1px solid var(--border);border-radius:12px;margin-bottom:1.2rem;overflow:hidden;transition:.3s}
+.fc:hover{border-color:var(--border2)}
+.fc-h{padding:.85rem 1.2rem;display:flex;align-items:center;gap:.6rem;cursor:pointer;user-select:none;border-bottom:1px solid transparent}
+.fc.open .fc-h{border-bottom-color:var(--border)}
+.fc-name{font-weight:700;font-size:.88rem;flex:1}
+.fc-op{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--t4);background:var(--s3);padding:.12rem .4rem;border-radius:3px}
+.ch-b{font-family:'JetBrains Mono',monospace;font-size:.55rem;font-weight:600;padding:.12rem .4rem;border-radius:3px}
+.ch-b-req{background:rgba(16,185,129,.12);color:var(--req)}
+.ch-b-snp{background:rgba(244,114,182,.12);color:var(--snp)}
+.ch-b-dat{background:rgba(56,189,248,.12);color:var(--dat)}
+.ch-b-rsp{background:rgba(167,139,250,.12);color:var(--rsp)}
+.ch-b-hni{background:rgba(245,158,11,.12);color:var(--hni)}
+.fc-arrow{color:var(--t4);transition:transform .3s;font-size:.75rem}
+.fc.open .fc-arrow{transform:rotate(180deg)}
+.fc-body{max-height:0;overflow:hidden;transition:max-height .5s ease}
+.fc.open .fc-body{max-height:8000px}
+.fc-inner{padding:1.2rem}
+
+/* FLOW DIAGRAM */
+.fd{position:relative;padding:.8rem 0}
+.fd-cols{display:flex;justify-content:space-between;margin-bottom:.4rem;padding:0 .5rem}
+.fd-col{text-align:center;min-width:80px}
+.nd-badge{display:inline-flex;align-items:center;justify-content:center;padding:.3rem .65rem;border-radius:7px;font-weight:700;font-size:.68rem;letter-spacing:.02em}
+.nd-rn{background:rgba(16,185,129,.1);color:var(--rn);border:1px solid rgba(16,185,129,.2)}
+.nd-hn{background:rgba(56,189,248,.1);color:var(--hn);border:1px solid rgba(56,189,248,.2)}
+.nd-hni{background:rgba(245,158,11,.1);color:var(--hni);border:1px solid rgba(245,158,11,.2)}
+.nd-sn{background:rgba(167,139,250,.1);color:var(--sn);border:1px solid rgba(167,139,250,.2)}
+.nd-sni{background:rgba(239,68,68,.1);color:var(--sni);border:1px solid rgba(239,68,68,.2)}
+.nd-rn2{background:rgba(244,114,182,.1);color:var(--snp);border:1px solid rgba(244,114,182,.2)}
+.nd-mn{background:rgba(251,191,36,.1);color:var(--mn);border:1px solid rgba(251,191,36,.2)}
+.nd-lbl{font-size:.55rem;color:var(--t4);margin-top:.15rem}
+
+/* STEP */
+.fs{display:flex;align-items:center;padding:.4rem .5rem;position:relative;min-height:42px}
+.fs-num{position:absolute;left:-2px;top:50%;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.5rem;font-weight:700;font-family:'JetBrains Mono',monospace;z-index:2}
+.sn-req{background:var(--req);color:#000}.sn-snp{background:var(--snp);color:#000}.sn-dat{background:var(--dat);color:#000}.sn-rsp{background:var(--rsp);color:#000}.sn-info{background:var(--s4);color:var(--t2)}.sn-hni{background:var(--hni);color:#000}
+
+/* DESC */
+.sd{margin-top:1rem;padding:.9rem 1rem;background:var(--s2);border-radius:9px;border-left:3px solid var(--rn)}
+.sd h5{font-size:.78rem;margin-bottom:.4rem}
+.sd ol{padding-left:1.1rem}
+.sd li{font-size:.74rem;color:var(--t2);margin-bottom:.3rem;line-height:1.65}
+.sd li strong{color:var(--t1)}
+.sd li code{font-family:'JetBrains Mono',monospace;font-size:.66rem;background:var(--s3);padding:.1rem .25rem;border-radius:3px;color:var(--rn)}
+.sd .note{margin-top:.7rem;padding:.5rem .7rem;background:rgba(245,158,11,.05);border:1px solid rgba(245,158,11,.12);border-radius:6px;font-size:.7rem;color:var(--warn)}
+.sd .note::before{content:'💡 '}
+.sd .warn-note{margin-top:.5rem;padding:.5rem .7rem;background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.12);border-radius:6px;font-size:.7rem;color:var(--err)}
+.sd .warn-note::before{content:'⚠️ '}
+.sd .ok-note{margin-top:.5rem;padding:.5rem .7rem;background:rgba(16,185,129,.05);border:1px solid rgba(16,185,129,.12);border-radius:6px;font-size:.7rem;color:var(--ok)}
+.sd .ok-note::before{content:'✅ '}
+
+/* STATE CHANGE */
+.sc-badge{display:inline-flex;align-items:center;gap:.3rem;font-family:'JetBrains Mono',monospace;font-size:.62rem;padding:.2rem .45rem;border-radius:4px;background:var(--s3);margin-top:.4rem}
+.st{padding:.1rem .3rem;border-radius:3px;font-weight:700}
+.st-I{background:rgba(100,117,144,.15);color:var(--t3)}
+.st-SC{background:rgba(16,185,129,.12);color:var(--rn)}
+.st-UC{background:rgba(56,189,248,.12);color:var(--dat)}
+.st-SD{background:rgba(167,139,250,.12);color:var(--rsp)}
+.st-UD{background:rgba(244,114,182,.12);color:var(--snp)}
+
+/* INFO CARDS */
+.ig{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.9rem;margin:1.2rem 0}
+.ic{background:var(--s2);border:1px solid var(--border);border-radius:9px;padding:1rem;transition:.2s}
+.ic:hover{border-color:var(--border2)}
+.ic h5{font-size:.78rem;margin-bottom:.35rem}
+.ic p{font-size:.72rem;color:var(--t2);line-height:1.65}
+.ic ul{padding-left:1rem;margin-top:.3rem}
+.ic li{font-size:.7rem;color:var(--t2);margin-bottom:.2rem}
+.ic code{font-family:'JetBrains Mono',monospace;font-size:.64rem;background:var(--s3);padding:.1rem .25rem;border-radius:3px;color:var(--rn)}
+
+/* BRIEF SECTION */
+.brief{background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:1.2rem;margin:1.2rem 0}
+.brief h4{font-size:.85rem;margin-bottom:.5rem;display:flex;align-items:center;gap:.4rem}
+.brief p{font-size:.74rem;color:var(--t2);line-height:1.7;margin-bottom:.5rem}
+.brief table{width:100%;border-collapse:collapse;margin:.8rem 0;font-size:.7rem}
+.brief th{background:var(--s3);padding:.5rem .7rem;text-align:left;font-weight:600;color:var(--t1);border-bottom:2px solid var(--border2);font-size:.65rem;text-transform:uppercase;letter-spacing:.04em}
+.brief td{padding:.45rem .7rem;border-bottom:1px solid var(--border);color:var(--t2);vertical-align:top}
+.brief tr:hover td{background:rgba(16,185,129,.02)}
+
+/* RESPONSIVE */
+@media(max-width:900px){.sidebar{display:none}.main{padding:1.2rem .8rem}.topnav-links{display:none}}
+@media(max-width:600px){.nd-badge{font-size:.55rem;padding:.2rem .4rem}}
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="brand">CHI Flow Explorer <em>AMBA 5 · IHI 0050 · Ultimate Edition</em></div>
+  <div class="topnav-links" id="toplinks">
+    <a href="#" class="active" data-page="flows">Flows</a>
+    <a href="#" data-page="overview">Architecture</a>
+    <a href="#" data-page="channels">Channels</a>
+    <a href="#" data-page="states">States</a>
+    <a href="#" data-page="fields">Flit Fields</a>
+    <a href="#" data-page="ordering">Ordering</a>
+    <a href="#" data-page="qos">QoS</a>
+    <a href="#" data-page="errors">Errors</a>
+    <a href="#" data-page="exclusive">Exclusive</a>
+    <a href="#" data-page="topology">Topology</a>
+    <a href="#" data-page="revisions">Revisions</a>
+  </div>
+</nav>
+
+<div class="app">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main" id="main"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// MEGA FLOW DATABASE
+// ═══════════════════════════════════════════════════
+const F = {
+
+// ──────────────────────────────
+// READ TRANSACTIONS
+// ──────────────────────────────
+read: {
+  title:"Read Transaction Flows", sub:"All coherent and non-coherent read paths — from cache miss to DMT/DCT optimized paths.",
+  nodes:["RN-F","HN-F","SN-F","RN-F₂"], nt:["rn","hn","sn","rn2"],
+  flows:[
+    { name:"ReadShared — Cache Miss (No Sharers)", op:"0x01", ch:"req",
+      desc:"RN-F requests shared access. No other cache has the line. Data fetched from main memory via SN-F.",
+      es:"I → SC",
+      steps:[
+        {f:0,t:1,l:"ReadShared",c:"req",s:"REQ: SrcID, TxnID, Addr"},
+        {f:1,t:1,l:"SF Lookup → No Sharers",c:"info",s:"Snoop Filter check"},
+        {f:1,t:2,l:"ReadNoSnp",c:"req",s:"HN forwards to memory"},
+        {f:2,t:1,l:"CompData",c:"dat",s:"DAT: 64B data from DDR"},
+        {f:1,t:0,l:"CompData_SC",c:"dat",s:"DAT: data + Resp=SC"},
+        {f:0,t:1,l:"CompAck",c:"rsp",s:"RSP: transaction done"},
+      ],
+      details:[
+        "RN-F issues <code>ReadShared</code> on TXREQ channel. The SAM (System Address Map) at RN determines which HN-F owns this address range.",
+        "HN-F receives the request and performs a <strong>Snoop Filter (SF) lookup</strong>. SF tracks which RN-Fs hold copies of each cache line. Result: no sharers found.",
+        "Since no cache has the data, HN-F sends <code>ReadNoSnp</code> to SN-F (the DDR memory controller) to fetch the data from main memory.",
+        "SN-F reads the DDR DRAM, constructs a <code>CompData</code> flit containing the 64-byte cache line, and sends it on the DAT channel back to HN-F.",
+        "HN-F forwards the data to RN-F as <code>CompData_SC</code> with Resp field set to SC (Shared Clean). HN-F simultaneously updates its Snoop Filter to record that RN-F now holds this line.",
+        "RN-F allocates the line in its L1/L2 cache in <strong>SC state</strong>, sends <code>CompAck</code> on TXRSP. HN-F can now release any ordering hazard entry for this address.",
+      ],
+      notes:"If HN-F has a System Level Cache (SLC) and it has the line cached, step 3-4 are skipped — HN serves from SLC directly. The SLC acts as a victim cache for evictions from private caches."
+    },
+    { name:"ReadShared — Snoop Hit (Peer has UD)", op:"0x01", ch:"req",
+      desc:"Snoop Filter indicates another RN-F holds the line in Unique Dirty. HN must snoop to get the dirty data.",
+      es:"I → SC, Peer: UD → SD",
+      steps:[
+        {f:0,t:1,l:"ReadShared",c:"req",s:""},
+        {f:1,t:1,l:"SF Hit → RN-F₂ has UD",c:"info",s:""},
+        {f:1,t:3,l:"SnpShared",c:"snp",s:"SNP channel"},
+        {f:3,t:1,l:"SnpRespData_SD",c:"dat",s:"DAT: dirty data + new state SD"},
+        {f:1,t:0,l:"CompData_SC",c:"dat",s:"DAT: forward to requester"},
+        {f:0,t:1,l:"CompAck",c:"rsp",s:""},
+      ],
+      details:[
+        "RN-F₁ sends ReadShared. HN-F checks SF → finds RN-F₂ holding the line in <strong>UD (Unique Dirty)</strong>.",
+        "HN-F sends <code>SnpShared</code> to RN-F₂ on the SNP channel.",
+        "RN-F₂ receives the snoop. It must give up uniqueness. It transitions <strong>UD → SD</strong> (keeps a shared copy but retains dirty writeback responsibility). It sends back the 64B dirty data via <code>SnpRespData_SD</code> on DAT.",
+        "HN-F receives the dirty data and forwards it to RN-F₁ as <code>CompData_SC</code>.",
+        "HN-F updates SF: both RN-F₁ (SC) and RN-F₂ (SD) now track this line.",
+        "RN-F₁ sends CompAck. Transaction complete. Two caches share the line; RN-F₂ is responsible for eventual writeback.",
+      ],
+      notes:"With DCT optimization, RN-F₂ can forward data DIRECTLY to RN-F₁ using SnpSharedFwd — see Optimized Paths section."
+    },
+    { name:"ReadShared — Snoop Hit (Peer has SC)", op:"0x01", ch:"req",
+      desc:"Peer has a clean shared copy. No snoop needed for data — HN serves from SLC or memory.",
+      es:"I → SC",
+      steps:[
+        {f:0,t:1,l:"ReadShared",c:"req",s:""},
+        {f:1,t:1,l:"SF Hit → RN-F₂ (SC only)",c:"info",s:"Clean — no snoop needed"},
+        {f:1,t:2,l:"ReadNoSnp",c:"req",s:"Fetch from SLC or memory"},
+        {f:2,t:1,l:"CompData",c:"dat",s:""},
+        {f:1,t:0,l:"CompData_SC",c:"dat",s:""},
+        {f:0,t:1,l:"CompAck",c:"rsp",s:""},
+      ],
+      details:[
+        "SF shows only SC copies exist — all copies are clean, memory is up-to-date.",
+        "No snoop is required. HN-F fetches from SLC (if cached) or SN-F (memory).",
+        "New sharer added to SF. Multiple RN-Fs can all hold SC simultaneously.",
+      ],
+    },
+    { name:"ReadUnique — Acquire Exclusive Ownership", op:"0x07", ch:"req",
+      desc:"RN-F needs to write. Must get exclusive ownership. HN invalidates ALL other cached copies.",
+      es:"I → UD",
+      steps:[
+        {f:0,t:1,l:"ReadUnique",c:"req",s:"Write intent"},
+        {f:1,t:1,l:"SF Hit → RN-F₂ (SC)",c:"info",s:""},
+        {f:1,t:3,l:"SnpUnique",c:"snp",s:"Invalidate peer"},
+        {f:3,t:1,l:"SnpResp_I",c:"rsp",s:"Peer invalidated"},
+        {f:1,t:2,l:"ReadNoSnp",c:"req",s:"Fetch from memory"},
+        {f:2,t:1,l:"CompData",c:"dat",s:""},
+        {f:1,t:0,l:"CompData_UD",c:"dat",s:"Resp=UD (full ownership)"},
+        {f:0,t:1,l:"CompAck",c:"rsp",s:""},
+      ],
+      details:[
+        "RN-F intends to store/write — needs UD (Unique Dirty) state for exclusive access.",
+        "HN-F snoops ALL sharers with <code>SnpUnique</code> — they must invalidate.",
+        "If snoopee was dirty (UD), it returns data via <code>SnpRespData_I</code>.",
+        "If snoopee was clean (SC/UC), just <code>SnpResp_I</code> — no data, just acknowledgement.",
+        "Once all snoops complete, HN sends data to requester as <code>CompData_UD</code>.",
+        "RN-F now has sole ownership. It can read/write freely without further coherence traffic.",
+      ],
+      notes:"ReadUnique is the most expensive read — it may require snooping many nodes. For write-hit-on-shared, use CleanUnique (dataless upgrade) instead."
+    },
+    { name:"ReadClean — Clean Data Only", op:"0x02", ch:"req",
+      desc:"Request data in clean state only. Responder must not transfer dirty responsibility to requester.",
+      es:"I → SC or UC (never SD/UD)",
+      steps:[
+        {f:0,t:1,l:"ReadClean",c:"req",s:""},
+        {f:1,t:2,l:"ReadNoSnp",c:"req",s:""},
+        {f:2,t:1,l:"CompData",c:"dat",s:""},
+        {f:1,t:0,l:"CompData_SC/UC",c:"dat",s:"Always clean"},
+        {f:0,t:1,l:"CompAck",c:"rsp",s:""},
+      ],
+      details:[
+        "Used by nodes that cannot handle dirty writeback (e.g., RN-I, RN-D, or specific RN-F configurations).",
+        "If a peer holds dirty data, HN forces a writeback to memory first, then returns clean data.",
+        "Guarantees the requester never receives SD or UD state.",
+      ],
+    },
+    { name:"ReadNotSharedDirty", op:"0x06", ch:"req",
+      desc:"Read with shared permission but explicitly refuse SD state. Will accept SC, UC, or UD but never SD.",
+      es:"I → SC/UC (never SD)",
+      steps:[
+        {f:0,t:1,l:"ReadNotSharedDirty",c:"req",s:""},
+        {f:1,t:3,l:"SnpNotSharedDirty",c:"snp",s:"DoNotGoToSD=1"},
+        {f:3,t:1,l:"SnpRespData_SC/SnpResp_I",c:"dat",s:"Peer cleans or invalidates"},
+        {f:1,t:0,l:"CompData_SC/UC",c:"dat",s:""},
+        {f:0,t:1,l:"CompAck",c:"rsp",s:""},
+      ],
+      details:[
+        "Identical to ReadShared except the HN must ensure the response is NOT SD.",
+        "HN uses <code>SnpNotSharedDirty</code> or <code>DoNotGoToSD</code> hint — snoopee must not pass dirty to requester.",
+        "If peer was UD, peer either retains as SD itself and passes SC, or fully cleans.",
+      ],
+    },
+    { name:"ReadOnce — Streaming Non-Allocating Read", op:"0x03", ch:"req",
+      desc:"One-shot read. Data consumed but not cached. For DMA buffers, streaming, non-temporal loads.",
+      es:"I (no cache allocation)",
+      steps:[
+        {f:0,t:1,l:"ReadOnce",c:"req",s:""},
+        {f:1,t:2,l:"ReadNoSnp",c:"req",s:""},
+        {f:2,t:1,l:"CompData",c:"dat",s:""},
+        {f:1,t:0,l:"CompData_I",c:"dat",s:"Resp=I, no alloc"},
+        {f:0,t:1,l:"CompAck",c:"rsp",s:""},
+      ],
+      details:[
+        "Data returned with I state — requester uses it but doesn't allocate in cache.",
+        "Prevents cache pollution from streaming/DMA workloads.",
+        "HN may serve from SLC without going to memory if SLC has the line.",
+        "<strong>Variants (CHI-B+):</strong> <code>ReadOnceCleanInvalid</code> hints HN to invalidate SLC copy; <code>ReadOnceMakeInvalid</code> aggressively invalidates HN cache line after read.",
+      ],
+    },
+    { name:"ReadPreferUnique (CHI-E+)", op:"0x—", ch:"req",
+      desc:"Hints to HN that unique is preferred but shared is acceptable if contention exists.",
+      es:"I → UC/UD (preferred) or SC",
+      steps:[
+        {f:0,t:1,l:"ReadPreferUnique",c:"req",s:"Hint: prefer unique"},
+        {f:1,t:1,l:"SF check → contention?",c:"info",s:""},
+        {f:1,t:0,l:"CompData_UC or CompData_SC",c:"dat",s:"Best available state"},
+        {f:0,t:1,l:"CompAck",c:"rsp",s:""},
+      ],
+      details:[
+        "New in CHI-E. Allows HN flexibility — if no contention, give UC. If busy, give SC.",
+        "Reduces unnecessary invalidation snoops when the requester CAN work with shared.",
+        "HN makes the decision based on current SF state and system load.",
+      ],
+    },
+    { name:"MakeReadUnique (CHI-E+)", op:"0x—", ch:"req",
+      desc:"Upgrade from SC to UC/UD when requester already has data. Cheaper than full ReadUnique.",
+      es:"SC → UC/UD",
+      steps:[
+        {f:0,t:1,l:"MakeReadUnique",c:"req",s:"Already have SC data"},
+        {f:1,t:3,l:"SnpUnique",c:"snp",s:"Invalidate others"},
+        {f:3,t:1,l:"SnpResp_I",c:"rsp",s:""},
+        {f:1,t:0,l:"Comp_UC",c:"rsp",s:"Upgrade to unique"},
+        {f:0,t:1,l:"CompAck",c:"rsp",s:""},
+      ],
+      details:[
+        "CHI-E optimization. When RN already has the data (SC), no need to re-fetch.",
+        "Like CleanUnique but also works when the original data may have been partially updated by snoops.",
+        "HN may optionally return data if the requester's copy may be stale.",
+      ],
+    },
+  ]
+},
+
+// ──────────────────────────────
+// HN-I FLOWS (NEW)
+// ──────────────────────────────
+hni: {
+  title:"HN-I (I/O Home Node) Flows", sub:"Non-snoopable transaction flows through HN-I for device memory, MMIO registers, and non-cacheable regions. Includes allocating and non-allocating variants.",
+  nodes:["RN-I / RN-F","HN-I","SN-I / SN-F"], nt:["rn","hni","sni"],
+  flows:[
+    { name:"ReadNoSnp via HN-I — Non-Allocating", op:"0x04", ch:"req",
+      desc:"Basic non-snoopable read through HN-I. No cache allocation at any level. Direct path to device/peripheral.",
+      es:"No caching — data consumed directly",
+      steps:[
+        {f:0,t:1,l:"ReadNoSnp (MemAttr=Device)",c:"req",s:"REQ: Addr, Size, Order, MemAttr"},
+        {f:1,t:1,l:"HN-I: No SF, no SLC, no snoop",c:"info",s:"Purely forwarding"},
+        {f:1,t:2,l:"ReadNoSnp",c:"req",s:"Forward to target SN-I/SN-F"},
+        {f:2,t:2,l:"SN-I: Access device register / MMIO",c:"info",s:"Device read side-effects"},
+        {f:2,t:1,l:"CompData",c:"dat",s:"DAT: device read data"},
+        {f:1,t:0,l:"CompData",c:"dat",s:"DAT: forward to requester"},
+      ],
+      details:[
+        "RN-I (or RN-F for non-cacheable access) sends <code>ReadNoSnp</code> with <code>MemAttr</code> indicating Device or Normal Non-cacheable memory type.",
+        "<strong>HN-I does NOT have:</strong> Snoop Filter, System Level Cache, or any coherence tracking. It is a pure pass-through home node for ordering.",
+        "HN-I forwards the request to the appropriate SN-I (peripheral) or SN-F (memory for non-cacheable regions) based on its SAM.",
+        "SN-I accesses the target device register. <strong>Note:</strong> device reads may have side-effects (e.g., reading a FIFO drains an entry, reading a status register may clear interrupts).",
+        "SN-I returns data via <code>CompData</code>. HN-I forwards to the requesting RN.",
+        "<strong>No CompAck is needed</strong> for ReadNoSnp transactions because there's no coherence state to track.",
+      ],
+      notes:"HN-I provides transaction ordering for the non-snoopable address region. Even though no coherence is needed, HN-I ensures proper serialization of accesses to the same device address."
+    },
+    { name:"ReadNoSnp via HN-I — Allocating at SN", op:"0x04", ch:"req",
+      desc:"Non-snoopable read where the SN (memory controller) may allocate in its internal buffer/cache for future hits.",
+      es:"No cache at RN, SN may buffer",
+      steps:[
+        {f:0,t:1,l:"ReadNoSnp (MemAttr=Normal NC, Allocate hint)",c:"req",s:"Normal Non-Cacheable"},
+        {f:1,t:2,l:"ReadNoSnp",c:"req",s:"Forward with allocate hint"},
+        {f:2,t:2,l:"SN-F: Read DDR, optionally buffer line",c:"info",s:"Allocate in SN buffer"},
+        {f:2,t:1,l:"CompData",c:"dat",s:""},
+        {f:1,t:0,l:"CompData",c:"dat",s:"Non-cacheable data"},
+      ],
+      details:[
+        "For Normal Non-Cacheable memory (as opposed to Device), the SN-F (memory controller) may choose to buffer/prefetch the data.",
+        "The <code>Allocate</code> hint in MemAttr tells SN-F that future accesses are likely — it's worth keeping the data warm.",
+        "This is different from cacheable access — there's no SF tracking, no snoop, and no coherence state at the RN's cache.",
+        "SN-F's internal buffering is transparent — it's a performance optimization, not a coherence operation.",
+        "The RN-F/RN-I gets the data but does not cache it in L1/L2/L3.",
+      ],
+      notes:"The distinction between Normal Non-Cacheable (allows buffering/gathering) and Device (no buffering, no reordering, no gathering) is critical for correct peripheral access. Device memory must preserve access size, order, and count."
+    },
+    { name:"ReadNoSnp via HN-I — With DMT (Direct Memory Transfer)", op:"0x04", ch:"req",
+      desc:"Non-snoopable read with DMT optimization. SN sends data directly to requester, bypassing HN-I on the data path.",
+      es:"Data: SN → RN directly (1 hop)",
+      steps:[
+        {f:0,t:1,l:"ReadNoSnp",c:"req",s:""},
+        {f:1,t:2,l:"ReadNoSnp (ReturnNID=RN, ReturnTxnID=T)",c:"req",s:"HN tells SN where to return data"},
+        {f:2,t:0,l:"CompData (direct to RN)",c:"dat",s:"DIRECT: SN → RN, bypasses HN"},
+        {f:1,t:0,l:"ReadReceipt / RespSepData",c:"rsp",s:"Ordering from HN"},
+      ],
+      details:[
+        "HN-I includes <code>ReturnNID</code> (the RN's Node ID) and <code>ReturnTxnID</code> in the forwarded request.",
+        "SN reads the data and sends <code>CompData</code> <strong>directly to the RN</strong> using the ReturnNID — data does not pass through HN-I.",
+        "HN-I sends a separate <code>ReadReceipt</code> or <code>RespSepData</code> for ordering/completion purposes.",
+        "RN receives data from SN and completion from HN — combines them to finish the transaction.",
+        "<strong>Latency benefit:</strong> Data takes 1 hop (SN→RN) instead of 2 (SN→HN→RN). In a mesh topology, this can save 10+ cycles.",
+      ],
+      notes:"DMT through HN-I works exactly like DMT through HN-F, except there are never any snoops involved. This makes it even more straightforward."
+    },
+    { name:"ReadNoSnp via HN-I — With Ordering (Order field)", op:"0x04", ch:"req",
+      desc:"Ordered non-snoopable read. Ensures this read observes all prior writes to the same endpoint.",
+      es:"Ordered completion",
+      steps:[
+        {f:0,t:1,l:"ReadNoSnp (Order=0b01)",c:"req",s:"Request Accepted ordering"},
+        {f:1,t:0,l:"ReadReceipt",c:"rsp",s:"RSP: HN accepted, ordering established"},
+        {f:1,t:2,l:"ReadNoSnp",c:"req",s:""},
+        {f:2,t:1,l:"CompData",c:"dat",s:""},
+        {f:1,t:0,l:"CompData",c:"dat",s:""},
+      ],
+      details:[
+        "When <code>Order=0b01</code> (Request Accepted), HN-I sends <code>ReadReceipt</code> to RN <strong>before</strong> the data arrives.",
+        "ReadReceipt guarantees that the request has been ordered at HN-I — all prior writes to this endpoint will be visible.",
+        "This is critical for Device memory where read/write ordering affects correctness (e.g., checking status after writing a command register).",
+        "<code>Order=0b10</code> (Endpoint Order) additionally guarantees that the read has been observed at the endpoint.",
+      ],
+      notes:"Ordering is essential for Device memory accesses. Without it, out-of-order completion could cause a status read to return stale data before a prior command write takes effect."
+    },
+    { name:"WriteNoSnpFull via HN-I — Non-Allocating", op:"0x1D", ch:"req",
+      desc:"Full cache-line write to device/non-cacheable memory through HN-I. Standard two-phase write.",
+      es:"Data written to SN-I endpoint",
+      steps:[
+        {f:0,t:1,l:"WriteNoSnpFull",c:"req",s:"REQ: Addr, MemAttr=Device"},
+        {f:1,t:1,l:"HN-I allocates write buffer, assigns DBID",c:"info",s:""},
+        {f:1,t:0,l:"CompDBIDResp",c:"rsp",s:"RSP: DBID=buffer slot ID"},
+        {f:0,t:1,l:"NonCopyBackWrData",c:"dat",s:"DAT: 64B data, DBID reference"},
+        {f:1,t:2,l:"WriteNoSnpFull",c:"req",s:"Forward to SN-I"},
+        {f:1,t:2,l:"NonCopyBackWrData",c:"dat",s:"DAT: data to endpoint"},
+        {f:2,t:2,l:"SN-I: Write to device register / MMIO",c:"info",s:"Side effects occur here"},
+        {f:2,t:1,l:"Comp",c:"rsp",s:"SN-I confirms write"},
+      ],
+      details:[
+        "RN sends <code>WriteNoSnpFull</code> on REQ. HN-I receives it and allocates a data buffer.",
+        "HN-I returns <code>CompDBIDResp</code> containing the DBID — this tells the RN which buffer slot to target.",
+        "RN sends the 64B write data as <code>NonCopyBackWrData</code> on DAT, referencing the DBID.",
+        "HN-I now has both the request and the data. It forwards the write to SN-I.",
+        "SN-I writes to the device endpoint. <strong>Side effects occur:</strong> e.g., writing a TX FIFO sends data, writing a control register triggers an operation.",
+        "SN-I sends <code>Comp</code> back to HN-I confirming the write is complete.",
+        "<strong>Two-phase at RN:</strong> Phase 1 = Request → get DBID. Phase 2 = Send data. This decouples control from data, allowing HN-I to manage buffer pressure.",
+      ],
+      notes:"For Device memory, the write MUST be performed exactly once, at exactly the requested size, to exactly the requested address. No merging, gathering, or reordering with other writes."
+    },
+    { name:"WriteNoSnpFull via HN-I — Allocating at SN", op:"0x1D", ch:"req",
+      desc:"Full write to Normal Non-Cacheable memory. SN-F may buffer/combine writes for efficiency.",
+      es:"Data at memory, SN may buffer",
+      steps:[
+        {f:0,t:1,l:"WriteNoSnpFull (MemAttr=Normal NC)",c:"req",s:"Normal Non-Cacheable"},
+        {f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""},
+        {f:0,t:1,l:"NonCopyBackWrData",c:"dat",s:""},
+        {f:1,t:2,l:"WriteNoSnpFull",c:"req",s:"To SN-F (memory)"},
+        {f:1,t:2,l:"NonCopyBackWrData",c:"dat",s:""},
+        {f:2,t:2,l:"SN-F may buffer, gather, combine",c:"info",s:"Write combining allowed"},
+        {f:2,t:1,l:"Comp",c:"rsp",s:""},
+      ],
+      details:[
+        "For Normal Non-Cacheable memory, the SN-F (DDR controller) has more flexibility than Device memory.",
+        "SN-F MAY: <strong>Write-combine</strong> multiple partial writes into one DDR burst, <strong>buffer</strong> writes for efficiency, and <strong>reorder</strong> writes to optimize DDR bank access.",
+        "This is more efficient than Device writes but still does not involve coherence.",
+        "The distinction is in <code>MemAttr</code>: Device (nGnRnE/nGnRE/nGRE/GRE) vs Normal Non-cacheable.",
+      ],
+      notes:"Normal NC allows the memory system to optimize access patterns. For shared DMA buffers, this is the typical mode — fast, non-cached, but memory system can optimize."
+    },
+    { name:"WriteNoSnpPtl via HN-I — Partial Device Write", op:"0x1C", ch:"req",
+      desc:"Partial write to device memory. Only specific bytes are written using byte-enable mask.",
+      es:"Partial bytes written to device",
+      steps:[
+        {f:0,t:1,l:"WriteNoSnpPtl",c:"req",s:""},
+        {f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""},
+        {f:0,t:1,l:"NonCopyBackWrData (BE mask)",c:"dat",s:"DAT: partial data + byte enables"},
+        {f:1,t:2,l:"WriteNoSnpPtl",c:"req",s:""},
+        {f:1,t:2,l:"NonCopyBackWrData",c:"dat",s:"Partial + BE"},
+        {f:2,t:2,l:"SN-I: Write only enabled bytes",c:"info",s:""},
+        {f:2,t:1,l:"Comp",c:"rsp",s:""},
+      ],
+      details:[
+        "The <code>BE (Byte Enable)</code> field in the DAT flit indicates which bytes within the 64B line are valid/written.",
+        "For Device memory, SN-I must write <strong>exactly</strong> the enabled bytes — no read-modify-write, no merging.",
+        "Common use: writing specific registers in a MMIO block, where only a 4-byte register needs updating.",
+        "For Normal NC, SN-F can perform read-modify-write internally if needed.",
+      ],
+    },
+    { name:"WriteNoSnpFull via HN-I — With DWT (Direct Write Transfer)", op:"0x1D", ch:"req",
+      desc:"Optimized write path. RN sends data directly to SN, bypassing HN-I on the data path.",
+      es:"Data: RN → SN directly",
+      steps:[
+        {f:0,t:1,l:"WriteNoSnpFull",c:"req",s:""},
+        {f:1,t:2,l:"Request forwarded, SN assigns DBID",c:"info",s:"HN coordinates with SN"},
+        {f:1,t:0,l:"CompDBIDResp (DBID from SN)",c:"rsp",s:"HN passes SN's DBID to RN"},
+        {f:0,t:2,l:"NonCopyBackWrData (DIRECT to SN)",c:"dat",s:"DAT: RN → SN, bypasses HN"},
+        {f:2,t:1,l:"Comp",c:"rsp",s:"SN confirms write"},
+      ],
+      details:[
+        "Standard path: RN → HN → SN for data (2 hops). With DWT: RN → SN directly (1 hop).",
+        "HN-I coordinates with SN to obtain a DBID, then passes this DBID to RN in CompDBIDResp.",
+        "RN sends write data <strong>directly to SN</strong> using the DBID. Data never touches HN-I.",
+        "HN-I still manages ordering — it's the control path, just not the data path.",
+        "<strong>Latency saving:</strong> One full hop eliminated from the write data path.",
+      ],
+      notes:"DWT is particularly beneficial for large writes (e.g., DMA transfers) where the data volume is high and bypassing HN saves significant bandwidth."
+    },
+    { name:"WriteNoSnpFull via HN-I — Ordered Write (Order=0b10)", op:"0x1D", ch:"req",
+      desc:"Ordered write to device memory. Ensures this write is visible before subsequent reads return.",
+      es:"Ordered write completion",
+      steps:[
+        {f:0,t:1,l:"WriteNoSnpFull (Order=0b10)",c:"req",s:"Endpoint ordering"},
+        {f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""},
+        {f:0,t:1,l:"NonCopyBackWrData",c:"dat",s:""},
+        {f:1,t:2,l:"WriteNoSnpFull",c:"req",s:""},
+        {f:1,t:2,l:"NonCopyBackWrData",c:"dat",s:""},
+        {f:2,t:1,l:"Comp",c:"rsp",s:"Endpoint confirmed write visible"},
+      ],
+      details:[
+        "<code>Order=0b10</code> (Request Order / Endpoint Order) means the Comp from SN guarantees the write has reached the device endpoint.",
+        "Any subsequent read to the same address WILL see this write's data.",
+        "Critical for command-status register patterns: write command → read status must see the command's effect.",
+        "HN-I ensures that the write is fully ordered before allowing subsequent transactions to the same address to proceed.",
+      ],
+    },
+    { name:"ReadNoSnp → WriteNoSnp Sequence (Device Register Pattern)", op:"mixed", ch:"req",
+      desc:"Common real-world pattern: read device status, then write control register. Shows ordering interaction.",
+      es:"Ordered register access sequence",
+      steps:[
+        {f:0,t:1,l:"WriteNoSnpFull (Cmd Reg, Order=0b10)",c:"req",s:"① Write command"},
+        {f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""},
+        {f:0,t:1,l:"NonCopyBackWrData",c:"dat",s:"Command data"},
+        {f:1,t:2,l:"Write to device",c:"info",s:"Device processes command"},
+        {f:2,t:1,l:"Comp",c:"rsp",s:"Write visible at endpoint"},
+        {f:0,t:1,l:"ReadNoSnp (Status Reg, Order=0b01)",c:"req",s:"② Read status after write"},
+        {f:1,t:0,l:"ReadReceipt",c:"rsp",s:"Order established"},
+        {f:1,t:2,l:"ReadNoSnp",c:"req",s:""},
+        {f:2,t:1,l:"CompData",c:"dat",s:"Status reflects prior write"},
+        {f:1,t:0,l:"CompData",c:"dat",s:""},
+      ],
+      details:[
+        "This is the fundamental <strong>command-status register access pattern</strong> used in every device driver.",
+        "Step 1: CPU writes to a command register (e.g., 'start DMA transfer' or 'reset controller').",
+        "Endpoint ordering (Order=0b10) guarantees the write is visible at the device before Comp returns.",
+        "Step 2: CPU reads the status register to check if the command completed.",
+        "Request Accepted ordering (Order=0b01) + the fact that the prior write completed at the endpoint guarantees the status read sees the write's effect.",
+        "Without proper ordering, the status read might return stale data — a common source of device driver bugs in weakly-ordered systems.",
+      ],
+      notes:"This pattern is why the Order field exists in CHI. ARM's memory model (for Device memory types) requires strict ordering guarantees that CHI enforces through ReadReceipt and Comp semantics."
+    },
+  ]
+},
+
+// ──────────────────────────────
+// DATALESS
+// ──────────────────────────────
+dataless: {
+  title:"Dataless Transaction Flows", sub:"Cache state management without data transfer — upgrades, evictions, and cache maintenance operations.",
+  nodes:["RN-F","HN-F","SN-F","RN-F₂"], nt:["rn","hn","sn","rn2"],
+  flows:[
+    { name:"CleanUnique — SC → UC Upgrade", op:"0x0B", ch:"req", desc:"RN has data in SC, wants write access. Requests upgrade to Unique without re-fetching data.", es:"SC → UC",
+      steps:[{f:0,t:1,l:"CleanUnique",c:"req",s:"Upgrade request"},{f:1,t:3,l:"SnpCleanInvalid",c:"snp",s:"Invalidate other sharers"},{f:3,t:1,l:"SnpResp_I",c:"rsp",s:""},{f:1,t:0,l:"Comp_UC",c:"rsp",s:"Upgrade granted"},{f:0,t:1,l:"CompAck",c:"rsp",s:""}],
+      details:["RN-F already has data (SC state) — only needs ownership upgrade, no data transfer.","HN-F snoops all other sharers with <code>SnpCleanInvalid</code> — they invalidate.","Once all snoops return, HN-F grants unique ownership via <code>Comp_UC</code>.","RN-F transitions <strong>SC → UC</strong>. On next write, becomes UD.","This is a <strong>dataless</strong> operation — much cheaper than ReadUnique."],
+      notes:"CleanUnique is the optimal path for write-hit-on-shared. Use instead of ReadUnique when the data is already in the cache."
+    },
+    { name:"MakeUnique — Full Overwrite Ownership", op:"0x0C", ch:"req", desc:"Get unique ownership when requester will overwrite the entire line. Existing data doesn't matter.", es:"I/SC → UD",
+      steps:[{f:0,t:1,l:"MakeUnique",c:"req",s:""},{f:1,t:3,l:"SnpMakeInvalid",c:"snp",s:"Discard data"},{f:3,t:1,l:"SnpResp_I",c:"rsp",s:"Invalidated (data dropped)"},{f:1,t:0,l:"Comp_UC",c:"rsp",s:""}],
+      details:["Peers use <code>SnpMakeInvalid</code> — invalidate WITHOUT writeback, even if dirty.","Dirty data at peers is intentionally lost — requester will overwrite everything.","Most efficient ownership acquisition when doing full-line writes (memset, DMA buffer prep)."],
+    },
+    { name:"Evict — Clean Discard Notification", op:"0x0D", ch:"req", desc:"Inform HN that a clean line is being dropped. Updates Snoop Filter.", es:"SC/UC → I",
+      steps:[{f:0,t:1,l:"Evict",c:"req",s:"SF update"},{f:1,t:1,l:"Remove RN-F from SF",c:"info",s:""},{f:1,t:0,l:"Comp_I",c:"rsp",s:""}],
+      details:["Clean lines CAN be silently dropped, but Evict updates the SF to prevent unnecessary future snoops.","No data transfer — purely bookkeeping.","Without Evict, SF becomes overly conservative → excess snoop traffic → performance degradation."],
+    },
+    { name:"CleanShared — CMO: Force Writeback", op:"0x08", ch:"req", desc:"Cache Maintenance: force dirty copies to write back. All caches keep shared clean copies.", es:"UD/SD → SC, memory updated",
+      steps:[{f:0,t:1,l:"CleanShared",c:"req",s:"CMO"},{f:1,t:3,l:"SnpCleanShared",c:"snp",s:""},{f:3,t:1,l:"SnpRespData_SC",c:"dat",s:"Dirty data flushed"},{f:1,t:2,l:"WriteNoSnp",c:"req",s:""},{f:2,t:1,l:"Comp",c:"rsp",s:""},{f:1,t:0,l:"Comp",c:"rsp",s:""}],
+      details:["Forces memory to become up-to-date for a given address.","All dirty holders writeback, transition to clean (SC).","Used before DMA reads from memory (ensure DMA sees latest CPU data)."],
+    },
+    { name:"CleanInvalid — CMO: Flush & Invalidate", op:"0x09", ch:"req", desc:"Force writeback AND invalidation of all cached copies. Memory up-to-date, caches empty.", es:"Any → I, memory updated",
+      steps:[{f:0,t:1,l:"CleanInvalid",c:"req",s:""},{f:1,t:3,l:"SnpCleanInvalid",c:"snp",s:""},{f:3,t:1,l:"SnpRespData_I",c:"dat",s:""},{f:1,t:2,l:"WriteNoSnp",c:"req",s:""},{f:1,t:0,l:"Comp",c:"rsp",s:""}],
+      details:["Strongest clean CMO. Memory updated AND all caches invalidated.","Used before external non-coherent DMA writes to a buffer CPUs had cached."],
+    },
+    { name:"MakeInvalid — CMO: Discard All", op:"0x0A", ch:"req", desc:"Invalidate all cached copies. Dirty data is PERMANENTLY LOST. Destructive.", es:"Any → I (data lost!)",
+      steps:[{f:0,t:1,l:"MakeInvalid",c:"req",s:""},{f:1,t:3,l:"SnpMakeInvalid",c:"snp",s:""},{f:3,t:1,l:"SnpResp_I",c:"rsp",s:""},{f:1,t:0,l:"Comp",c:"rsp",s:""}],
+      details:["⚠️ DESTRUCTIVE: dirty data permanently lost.","Only safe when region will be entirely overwritten (DMA will fill the buffer).","Fastest CMO — no data writeback on DAT channel."],
+    },
+  ]
+},
+
+// ──────────────────────────────
+// WRITE
+// ──────────────────────────────
+write: {
+  title:"Write & CopyBack Flows", sub:"Dirty evictions, clean pushes, coherent writes, and non-snoopable device writes.",
+  nodes:["RN-F","HN-F","SN-F"], nt:["rn","hn","sn"],
+  flows:[
+    { name:"WriteBackFull — Dirty Line Eviction", op:"0x1B", ch:"req", desc:"RN-F evicts a full dirty cache line (UD state). Data must be written back to maintain coherence.", es:"UD → I",
+      steps:[{f:0,t:1,l:"WriteBackFull",c:"req",s:""},{f:1,t:0,l:"CompDBIDResp",c:"rsp",s:"DBID allocated"},{f:0,t:1,l:"CopyBackWrData_UD",c:"dat",s:"64B dirty data"},{f:1,t:1,l:"SLC alloc? / Forward to SN?",c:"info",s:""},{f:1,t:2,l:"WriteNoSnp (if SLC miss)",c:"req",s:""},{f:2,t:1,l:"Comp",c:"rsp",s:""}],
+      details:["RN-F must free cache space — evicting a UD line requires writeback.","HN-F allocates a data buffer, returns <code>CompDBIDResp</code>.","RN-F sends dirty data as <code>CopyBackWrData</code> referencing the DBID.","HN-F may cache in SLC (avoiding DDR write) or forward to SN-F.","RN-F transitions UD → I immediately after sending data.","SF updated to remove RN-F as holder."],
+      notes:"DBID is crucial — it decouples request acceptance from data delivery, preventing head-of-line blocking at HN."
+    },
+    { name:"WriteBackPtl — Partial Dirty Eviction", op:"0x1A", ch:"req", desc:"Evict partially dirty line (UDP state). Only valid bytes written back.", es:"UDP → I",
+      steps:[{f:0,t:1,l:"WriteBackPtl",c:"req",s:""},{f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""},{f:0,t:1,l:"CopyBackWrData_UDP (+ BE)",c:"dat",s:"Partial data"},{f:1,t:2,l:"Read-Modify-Write at SN",c:"info",s:""}],
+      details:["UDP = some bytes dirty, others unknown/invalid.","DAT flit includes <code>BE mask</code> indicating valid bytes.","SN-F may need read-modify-write to merge partial data with existing memory contents."],
+    },
+    { name:"WriteCleanFull — Push to SLC, Keep Copy", op:"0x17", ch:"req", desc:"Write dirty data to HN's SLC while retaining a clean copy locally.", es:"UD → UC",
+      steps:[{f:0,t:1,l:"WriteCleanFull",c:"req",s:""},{f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""},{f:0,t:1,l:"CopyBackWrData_UC",c:"dat",s:"Data + retain as UC"}],
+      details:["RN-F keeps a clean copy (UC), pushes dirty data to SLC for other agents to find.","Transition: UD → UC. Memory not necessarily updated (SLC absorbs).","Improves system-wide cache hit rates."],
+    },
+    { name:"WriteEvictFull — Evict Clean to SLC", op:"0x15", ch:"req", desc:"Evict clean line WITH data to give SLC a caching opportunity.", es:"UC → I",
+      steps:[{f:0,t:1,l:"WriteEvictFull",c:"req",s:""},{f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""},{f:0,t:1,l:"CopyBackWrData_UC",c:"dat",s:"Clean data for SLC"}],
+      details:["Unlike silent eviction (Evict), this sends the data so SLC can cache it.","SLC may accept or reject based on its allocation policy."],
+    },
+    { name:"WriteUniqueFull — Coherent Write-Through", op:"0x19", ch:"req", desc:"Coherent full-line write. Acquire ownership + send data in one flow.", es:"Written to HN/memory",
+      steps:[{f:0,t:1,l:"WriteUniqueFull",c:"req",s:""},{f:1,t:1,l:"Snoops if needed",c:"info",s:""},{f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""},{f:0,t:1,l:"NonCopyBackWrData",c:"dat",s:""},{f:1,t:2,l:"WriteNoSnp",c:"req",s:""}],
+      details:["Combined ownership + write. HN handles snoops, accepts data, writes to memory/SLC.","RN does NOT cache the line — it writes through."],
+    },
+    { name:"WriteUniquePtl — Coherent Partial Write", op:"0x18", ch:"req", desc:"Partial coherent write with byte enables.", es:"Partial update at HN",
+      steps:[{f:0,t:1,l:"WriteUniquePtl",c:"req",s:""},{f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""},{f:0,t:1,l:"NonCopyBackWrData (BE)",c:"dat",s:""}],
+      details:["Like WriteUniqueFull but with byte enables for sub-line writes.","HN may need read-modify-write to merge."],
+    },
+    { name:"WriteUniqueZero (CHI-E+) — Zero Fill", op:"0x—", ch:"req", desc:"Write all-zeros without sending a data flit. Huge bandwidth saving for page zeroing.", es:"Zero at memory",
+      steps:[{f:0,t:1,l:"WriteUniqueZero",c:"req",s:"No data flit needed"},{f:1,t:1,l:"Snoops + write zeros",c:"info",s:""},{f:1,t:0,l:"Comp",c:"rsp",s:""}],
+      details:["CHI-E optimization: the request itself implies all-zero data.","Saves an entire DAT flit (512+ bits for 64B data).","Critical for OS page zeroing during memory allocation (common, high-bandwidth operation)."],
+    },
+  ]
+},
+
+// ──────────────────────────────
+// ATOMIC
+// ──────────────────────────────
+atomic: {
+  title:"Atomic Transaction Flows", sub:"Near-memory atomic operations at the Home Node — avoiding read-modify-write round trips.",
+  nodes:["RN-F","HN-F","SN-F"], nt:["rn","hn","sn"],
+  flows:[
+    { name:"AtomicStore — Fire-and-Forget", op:"0x26+", ch:"req", desc:"Atomic ALU op at HN/SN. No return data. Ops: ADD, CLR, SET, EOR, SMAX, SMIN, UMAX, UMIN.", es:"Memory updated atomically",
+      steps:[{f:0,t:1,l:"AtomicStore_<OP>",c:"req",s:""},{f:0,t:1,l:"NonCopyBackWrData",c:"dat",s:"Operand data"},{f:1,t:1,l:"Snoops + execute at PoS",c:"info",s:""},{f:1,t:0,l:"CompDBIDResp",c:"rsp",s:""}],
+      details:["RN sends request + operand. HN gains exclusive line access (snoops if needed).","HN reads current value, applies ALU op, writes result.","No data returned — fire-and-forget.","Ideal for counters, reference counting, statistics."],
+    },
+    { name:"AtomicLoad — Fetch-and-Op", op:"0x28+", ch:"req", desc:"Atomic ALU op at HN. Returns the ORIGINAL (pre-op) value.", es:"Memory updated, old value returned",
+      steps:[{f:0,t:1,l:"AtomicLoad_<OP>",c:"req",s:""},{f:0,t:1,l:"NonCopyBackWrData",c:"dat",s:"Operand"},{f:1,t:1,l:"Execute atomic",c:"info",s:""},{f:1,t:0,l:"CompData",c:"dat",s:"Original value"}],
+      details:["Same ops as AtomicStore but returns pre-operation value.","Essential for fetch-and-add, fetch-and-OR in lock-free algorithms."],
+    },
+    { name:"AtomicSwap", op:"0x2C", ch:"req", desc:"Atomically exchange memory value with provided value. Returns original.", es:"Memory = new, return old",
+      steps:[{f:0,t:1,l:"AtomicSwap",c:"req",s:""},{f:0,t:1,l:"NonCopyBackWrData",c:"dat",s:"New value"},{f:1,t:1,l:"Swap at PoS",c:"info",s:""},{f:1,t:0,l:"CompData",c:"dat",s:"Old value"}],
+      details:["Used for lock acquisition: swap(lock, 1) → if return=0, lock acquired."],
+    },
+    { name:"AtomicCompare — Compare-and-Swap (CAS)", op:"0x2D", ch:"req", desc:"Compare current value; if match, write new value. Always returns original. Foundation of synchronization.", es:"Conditional update",
+      steps:[{f:0,t:1,l:"AtomicCompare",c:"req",s:""},{f:0,t:1,l:"NonCopyBackWrData",c:"dat",s:"{compare, swap}"},{f:1,t:1,l:"if(mem==compare) mem=swap",c:"info",s:"At PoS"},{f:1,t:0,l:"CompData",c:"dat",s:"Original value"}],
+      details:["Data flit carries TWO values: expected (compare) and new (swap).","At HN: if memory matches compare → write swap. Else → leave unchanged.","Original always returned — requester checks success by comparing return vs expected.","Foundation for std::atomic<>, lock-free queues, wait-free algorithms."],
+    },
+  ]
+},
+
+// ──────────────────────────────
+// SNOOP
+// ──────────────────────────────
+snoop: {
+  title:"Snoop Transaction Flows", sub:"HN-initiated coherence queries and state changes at peer caches. The engine of cache coherence.",
+  nodes:["Requester","HN-F","Snoopee RN-F₂"], nt:["rn","hn","rn2"],
+  flows:[
+    { name:"SnpShared", op:"0x01", ch:"snp", desc:"Downgrade snoopee to SC.", es:"UD/UC→SC",
+      steps:[{f:0,t:1,l:"ReadShared",c:"req",s:""},{f:1,t:2,l:"SnpShared",c:"snp",s:""},{f:2,t:1,l:"SnpResp_SC / SnpRespData_SD",c:"rsp",s:"Data if dirty"},{f:1,t:0,l:"CompData_SC",c:"dat",s:""}],
+      details:["If peer was UC → SC (no data needed). If UD → SD (must return dirty data).","Snoopee may also choose to invalidate entirely (SnpResp_I)."],
+    },
+    { name:"SnpSharedFwd — DCT Forward", op:"0x0D", ch:"snp", desc:"Downgrade + forward data directly to requester.", es:"Snoopee: UD→SD, Req: →SC",
+      steps:[{f:0,t:1,l:"ReadShared",c:"req",s:""},{f:1,t:2,l:"SnpSharedFwd (FwdNID=RN₁)",c:"snp",s:""},{f:2,t:0,l:"CompData_SC (DIRECT)",c:"dat",s:"Peer→Requester"},{f:2,t:1,l:"SnpRespFwded_SD",c:"rsp",s:""},{f:0,t:1,l:"CompAck",c:"rsp",s:""}],
+      details:["FwdNID in snoop flit tells snoopee where to send data directly.","Snoopee → requester (1 hop vs 2). HN only sees the response.","Most impactful latency optimization in CHI."],
+    },
+    { name:"SnpUnique — Invalidate", op:"0x07", ch:"snp", desc:"Force snoopee to give up its copy entirely.", es:"Any→I",
+      steps:[{f:0,t:1,l:"ReadUnique / MakeUnique",c:"req",s:""},{f:1,t:2,l:"SnpUnique",c:"snp",s:""},{f:2,t:1,l:"SnpResp_I / SnpRespData_I",c:"rsp",s:""},{f:1,t:0,l:"CompData_UD / Comp_UC",c:"dat",s:""}],
+      details:["Most aggressive snoop. Snoopee MUST invalidate.","If dirty, must return data. If clean, just acknowledge."],
+    },
+    { name:"SnpUniqueFwd — Invalidate + DCT", op:"0x10", ch:"snp", desc:"Invalidate + forward data directly to requester.", es:"Snoopee→I, Req→UD",
+      steps:[{f:1,t:2,l:"SnpUniqueFwd (FwdNID)",c:"snp",s:""},{f:2,t:0,l:"CompData_UD (DIRECT)",c:"dat",s:""},{f:2,t:1,l:"SnpRespFwded_I",c:"rsp",s:""}],
+      details:["Combines invalidation with direct cache transfer.","Optimal path for ReadUnique when peer has dirty data."],
+    },
+    { name:"SnpClean", op:"0x02", ch:"snp", desc:"Request clean copy; snoopee keeps its copy but must writeback if dirty.", es:"UD→UC, SD→SC",
+      steps:[{f:1,t:2,l:"SnpClean",c:"snp",s:""},{f:2,t:1,l:"SnpRespData/SnpResp",c:"rsp",s:""}],
+      details:["Snoopee cleans itself (writes back if dirty) but retains copy."],
+    },
+    { name:"SnpCleanInvalid", op:"0x09", ch:"snp", desc:"Flush dirty data + invalidate.", es:"Any→I",
+      steps:[{f:1,t:2,l:"SnpCleanInvalid",c:"snp",s:""},{f:2,t:1,l:"SnpRespData_I / SnpResp_I",c:"rsp",s:""}],
+      details:["Data returned if dirty. Line invalidated at snoopee."],
+    },
+    { name:"SnpMakeInvalid", op:"0x0A", ch:"snp", desc:"Force invalidation WITHOUT writeback. Dirty data is lost.", es:"Any→I (destructive)",
+      steps:[{f:1,t:2,l:"SnpMakeInvalid",c:"snp",s:""},{f:2,t:1,l:"SnpResp_I",c:"rsp",s:"Data discarded"}],
+      details:["⚠️ Dirty data dropped. Only used with MakeUnique / MakeInvalid CMO."],
+    },
+    { name:"SnpOnce — Non-Destructive Peek", op:"0x03", ch:"snp", desc:"Get data without changing snoopee's state.", es:"Unchanged",
+      steps:[{f:1,t:2,l:"SnpOnce",c:"snp",s:""},{f:2,t:1,l:"SnpResp / SnpRespData",c:"rsp",s:""}],
+      details:["Used for ReadOnce. Snoopee may or may not provide data. State unchanged."],
+    },
+    { name:"SnpCleanFwd", op:"0x0E", ch:"snp", desc:"Clean + forward data directly.", es:"Snoopee cleans, data forwarded",
+      steps:[{f:1,t:2,l:"SnpCleanFwd (FwdNID)",c:"snp",s:""},{f:2,t:0,l:"CompData (DIRECT)",c:"dat",s:""},{f:2,t:1,l:"SnpRespFwded",c:"rsp",s:""}],
+      details:["DCT variant of SnpClean. Snoopee forwards data to requester directly."],
+    },
+    { name:"SnpStashUnique / SnpStashShared (CHI-B+)", op:"0x18/0x19", ch:"snp", desc:"Cache stashing hint — tell snoopee to proactively fetch a line.", es:"Consumer may prefetch",
+      steps:[{f:0,t:1,l:"StashOnceUnique",c:"req",s:""},{f:1,t:2,l:"SnpStashUnique",c:"snp",s:"Hint"},{f:2,t:1,l:"SnpResp",c:"rsp",s:""},{f:1,t:0,l:"Comp",c:"rsp",s:""}],
+      details:["Producer-consumer optimization. Producer tells HN to hint consumer to prefetch.","Consumer MAY ignore the hint. But if it fetches, it avoids a future cache miss.","SnpStashUnique → consumer gets UD. SnpStashShared → consumer gets SC."],
+    },
+    { name:"SnpDVMOp — TLB Invalidation Snoop", op:"0x15", ch:"snp", desc:"Carries TLB invalidation commands to peer caches.", es:"TLBs invalidated",
+      steps:[{f:1,t:2,l:"SnpDVMOp",c:"snp",s:"TLBI payload"},{f:2,t:2,l:"Local TLB invalidation",c:"info",s:""},{f:2,t:1,l:"SnpResp_I",c:"rsp",s:""}],
+      details:["Carries TLBI, BPI (Branch Predictor Invalidate), or Sync commands.","Broadcast from MN to all RN-F/RN-D in the DVM domain.","Two-part message for full VA/ASID/VMID specification."],
+    },
+  ]
+},
+
+// ──────────────────────────────
+// DVM
+// ──────────────────────────────
+dvm: {
+  title:"DVM & Maintenance Flows", sub:"TLB invalidation, cache maintenance broadcasts, and prefetch hints.",
+  nodes:["RN-F","MN / HN-F","All RN-Fs","SN-F"], nt:["rn","hn","rn2","sn"],
+  flows:[
+    { name:"DVMOp — System-Wide TLBI", op:"0x14", ch:"req", desc:"Full TLB invalidation flow across all coherent cores.", es:"All TLBs updated",
+      steps:[{f:0,t:1,l:"DVMOp (Part 1)",c:"req",s:"Command"},{f:0,t:1,l:"DVMOp (Part 2)",c:"req",s:"VA/ASID payload"},{f:1,t:0,l:"DBIDResp",c:"rsp",s:""},{f:1,t:2,l:"SnpDVMOp broadcast",c:"snp",s:"All RN-F/RN-D"},{f:2,t:2,l:"Local TLBI at each node",c:"info",s:""},{f:2,t:1,l:"SnpResp_I (from each)",c:"rsp",s:""},{f:1,t:0,l:"Comp",c:"rsp",s:"All done"}],
+      details:["Two-part REQ: Part 1 = command type (TLBI/BPI/SYNC), Part 2 = virtual address + ASID/VMID.","MN broadcasts SnpDVMOp to EVERY RN-F/RN-D.","Each node does local TLB invalidation, responds when done.","MN waits for ALL responses before sending Comp to originator.","TLBI...SYNC barrier at CPU can now complete."],
+    },
+    { name:"CleanShared CMO — System Clean", op:"0x08", ch:"req", desc:"Force all dirty copies to writeback, keeping shared copies.", es:"Memory updated, caches clean",
+      steps:[{f:0,t:1,l:"CleanShared",c:"req",s:""},{f:1,t:2,l:"SnpCleanShared (broadcast)",c:"snp",s:""},{f:2,t:1,l:"SnpRespData_SC",c:"dat",s:""},{f:1,t:3,l:"WriteNoSnp",c:"req",s:""},{f:3,t:1,l:"Comp",c:"rsp",s:""},{f:1,t:0,l:"Comp",c:"rsp",s:""}],
+      details:["Before DMA reads from memory — ensure CPU's dirty data is flushed to DDR."],
+    },
+    { name:"CleanInvalid CMO — Flush & Invalidate", op:"0x09", ch:"req", desc:"Writeback + invalidate everything.", es:"All → I, memory updated",
+      steps:[{f:0,t:1,l:"CleanInvalid",c:"req",s:""},{f:1,t:2,l:"SnpCleanInvalid",c:"snp",s:""},{f:2,t:1,l:"SnpRespData_I",c:"rsp",s:""},{f:1,t:3,l:"WriteNoSnp",c:"req",s:""},{f:1,t:0,l:"Comp",c:"rsp",s:""}],
+      details:["Strongest CMO. Before external DMA writes to a buffer that CPUs cached."],
+    },
+    { name:"PrefetchTgt — Memory Prefetch Hint", op:"0x2E", ch:"req", desc:"Hint to SN to pre-load data. No response.", es:"SN may prefetch",
+      steps:[{f:0,t:1,l:"PrefetchTgt",c:"req",s:"Hint"},{f:1,t:3,l:"PrefetchTgt",c:"req",s:""},{f:3,t:3,l:"SN may pre-read DDR",c:"info",s:""}],
+      details:["No response generated. SN-F can pre-read DDR row/page.","Cost: 1 REQ flit. Benefit: reduced latency on subsequent read."],
+    },
+  ]
+},
+
+// ──────────────────────────────
+// PROTOCOL MECHANISMS
+// ──────────────────────────────
+protocol: {
+  title:"Protocol Mechanisms", sub:"Retry, Protocol Credits, CompAck ordering, link power management, and separated response.",
+  nodes:["RN-F","HN-F"], nt:["rn","hn"],
+  flows:[
+    { name:"Retry Flow — Congestion Management", op:"—", ch:"rsp", desc:"Non-blocking retry with Protocol Credits prevents deadlock.", es:"Request eventually accepted",
+      steps:[{f:0,t:1,l:"ReadShared (AllowRetry=1)",c:"req",s:""},{f:1,t:0,l:"RetryAck (PCrdType=X)",c:"rsp",s:"HN busy"},{f:0,t:0,l:"Queue request, wait for credit",c:"info",s:""},{f:1,t:0,l:"PCrdGrant (PCrdType=X)",c:"rsp",s:"Resources freed"},{f:0,t:1,l:"ReadShared (AllowRetry=0, PCrdType=X)",c:"req",s:"MUST accept"}],
+      details:["AllowRetry=1: RN can handle retry. HN sends RetryAck if buffers full.","RN MUST NOT re-send until PCrdGrant received with matching PCrdType.","Re-sent request has AllowRetry=0 — HN MUST accept.","PCrdType allows multiple credit pools for different request classes."],
+      notes:"This mechanism is fundamental to CHI's deadlock-freedom guarantee."
+    },
+    { name:"Separated Comp + Data (CHI-E+)", op:"—", ch:"dat", desc:"Split completion and data into separate messages for DMT support.", es:"Independent comp + data",
+      steps:[{f:0,t:1,l:"ReadShared",c:"req",s:""},{f:1,t:0,l:"RespSepData",c:"rsp",s:"Comp (no data)"},{f:1,t:0,l:"DataSepResp",c:"dat",s:"Data (separate)"},{f:0,t:1,l:"CompAck",c:"rsp",s:""}],
+      details:["Standard CompData = completion + data combined. Separated form allows different sources.","Essential for DMT: HN sends completion (RSP), SN sends data (DAT) directly."],
+    },
+    { name:"Link Activation / Deactivation", op:"—", ch:"—", desc:"Power management handshake for link-level clock gating.", es:"Link up or down",
+      steps:[{f:0,t:1,l:"LINKACTIVEREQ=1",c:"req",s:"Wake up"},{f:1,t:0,l:"LINKACTIVEACK=1",c:"rsp",s:"Active"},{f:0,t:0,l:"(Flit traffic)",c:"info",s:""},{f:0,t:1,l:"LINKACTIVEREQ=0",c:"req",s:"Sleep"},{f:1,t:0,l:"LINKACTIVEACK=0",c:"rsp",s:"Idle"}],
+      details:["STOP→RUN→STOP state machine. 4-phase handshake.","In STOP: fully clock-gated, zero dynamic power."],
+    },
+    { name:"CompAck Ordering Mechanism", op:"—", ch:"rsp", desc:"CompAck enables HN to track when RN has processed completion.", es:"Ordering point established",
+      steps:[{f:0,t:1,l:"ReadShared (ExpCompAck=1)",c:"req",s:""},{f:1,t:0,l:"CompData_SC",c:"dat",s:""},{f:0,t:1,l:"CompAck",c:"rsp",s:"RN confirms"},{f:1,t:1,l:"Release ordering hazard",c:"info",s:""}],
+      details:["HN maintains hazard entry until CompAck arrives.","Prevents race: HN won't snoop this address until RN has processed the data.","Required for most snoopable transactions."],
+    },
+  ]
+},
+
+// ──────────────────────────────
+// OPTIMIZED PATHS
+// ──────────────────────────────
+optimized: {
+  title:"Optimized Transfer Paths — DMT / DCT / DWT", sub:"CHI's three key direct-transfer optimizations that eliminate intermediate hops.",
+  nodes:["RN-F₁","HN-F","SN-F","RN-F₂"], nt:["rn","hn","sn","rn2"],
+  flows:[
+    { name:"DMT — Direct Memory Transfer", op:"—", ch:"dat", desc:"SN sends read data directly to RN, bypassing HN. Saves one hop.", es:"SN → RN direct",
+      steps:[{f:0,t:1,l:"ReadShared",c:"req",s:""},{f:1,t:1,l:"SF Miss",c:"info",s:""},{f:1,t:2,l:"ReadNoSnp (ReturnNID=RN₁)",c:"req",s:""},{f:2,t:0,l:"CompData_SC (DIRECT)",c:"dat",s:"SN→RN"},{f:1,t:0,l:"RespSepData",c:"rsp",s:"Comp from HN"}],
+      details:["HN puts ReturnNID/ReturnTxnID in request to SN.","SN sends data directly to RN using those IDs.","HN sends separate completion on RSP channel.","Saves one full interconnect hop for data."],
+    },
+    { name:"DCT — Direct Cache Transfer", op:"—", ch:"dat", desc:"Snooped RN forwards data directly to requester. Most impactful optimization.", es:"Peer → Requester direct",
+      steps:[{f:0,t:1,l:"ReadShared",c:"req",s:""},{f:1,t:3,l:"SnpSharedFwd (FwdNID=RN₁)",c:"snp",s:""},{f:3,t:0,l:"CompData_SC (DIRECT)",c:"dat",s:"Peer→Requester"},{f:3,t:1,l:"SnpRespFwded_SD",c:"rsp",s:""},{f:0,t:1,l:"CompAck",c:"rsp",s:""}],
+      details:["FwdNID tells snoopee where to forward.","Data goes peer-to-peer: RN₂→RN₁.","HN only sees the control response.","Works with SnpSharedFwd, SnpCleanFwd, SnpUniqueFwd."],
+    },
+    { name:"DWT — Direct Write Transfer", op:"—", ch:"dat", desc:"RN sends write data directly to SN. HN handles control only.", es:"RN → SN direct",
+      steps:[{f:0,t:1,l:"WriteNoSnpFull",c:"req",s:""},{f:1,t:0,l:"CompDBIDResp (SN's DBID)",c:"rsp",s:""},{f:0,t:2,l:"NonCopyBackWrData (DIRECT)",c:"dat",s:"RN→SN"},{f:2,t:1,l:"Comp",c:"rsp",s:""}],
+      details:["HN coordinates DBID from SN, passes to RN.","RN writes directly to SN, bypassing HN.","Eliminates one hop from the write data path."],
+    },
+  ]
+},
+
+};
+
+// ═══════════════════════════════════
+// SIDEBAR CATEGORIES
+// ═══════════════════════════════════
+const SIDEBAR = [
+  {key:"read", label:"Read Flows", dot:"d-req", count:9},
+  {key:"hni", label:"HN-I Flows (ReadNoSnp / WriteNoSnp)", dot:"d-hni", count:10},
+  {key:"dataless", label:"Dataless / CMO", dot:"d-hn", count:6},
+  {key:"write", label:"Write & CopyBack", dot:"d-dat", count:7},
+  {key:"atomic", label:"Atomic Operations", dot:"d-mn", count:4},
+  {key:"snoop", label:"Snoop Flows", dot:"d-snp", count:11},
+  {key:"dvm", label:"DVM & Maintenance", dot:"d-rn", count:4},
+  {key:"protocol", label:"Protocol Mechanisms", dot:"d-rsp", count:4},
+  {key:"optimized", label:"DMT / DCT / DWT", dot:"d-dat", count:3},
+];
+
+function buildSidebar() {
+  const sb = document.getElementById('sidebar');
+  let h = '<div class="sb-sec"><div class="sb-title">Transaction Categories</div>';
+  SIDEBAR.forEach((s,i) => {
+    h += `<div class="sb-item ${i===0?'active':''}" data-flow="${s.key}" onclick="selectFlow('${s.key}')"><span class="sb-dot ${s.dot}"></span>${s.label}<span class="sb-count">${s.count}</span></div>`;
+  });
+  h += '</div>';
+  sb.innerHTML = h;
+}
+
+function selectFlow(key) {
+  document.querySelectorAll('.sb-item').forEach(e=>e.classList.remove('active'));
+  document.querySelector(`[data-flow="${key}"]`)?.classList.add('active');
+  renderPage(key);
+  document.querySelectorAll('.topnav-links a').forEach(a=>{a.classList.remove('active');if(a.dataset.page==='flows')a.classList.add('active')});
+  document.getElementById('sidebar').style.display='';
+}
+
+function renderPage(key) {
+  const d = F[key]; if(!d) return;
+  const m = document.getElementById('main');
+  let h = `<div class="pg-title">${d.title}</div><div class="pg-sub">${d.sub}</div>`;
+  h += `<div class="legend"><div class="leg-item"><div class="leg-line" style="background:var(--req)"></div>REQ</div><div class="leg-item"><div class="leg-line" style="background:var(--snp)"></div>SNP</div><div class="leg-item"><div class="leg-line" style="background:var(--dat)"></div>DAT</div><div class="leg-item"><div class="leg-line" style="background:var(--rsp)"></div>RSP</div><div class="leg-item"><div class="leg-line" style="background:var(--s4);border-top:2px dashed var(--t3);height:0"></div>Internal</div></div>`;
+
+  d.flows.forEach((fl,fi)=>{
+    h += `<div class="fc ${fi===0?'open':''}" id="fc-${fi}"><div class="fc-h" onclick="this.parentElement.classList.toggle('open')">`;
+    h += `<span class="ch-b ch-b-${fl.ch}">${fl.ch.toUpperCase()}</span>`;
+    h += `<span class="fc-name">${fl.name}</span><span class="fc-op">${fl.op}</span><span class="fc-arrow">▼</span></div>`;
+    h += `<div class="fc-body"><div class="fc-inner">`;
+    h += `<p style="color:var(--t2);font-size:.78rem;margin-bottom:.6rem">${fl.desc}</p>`;
+    h += `<div class="sc-badge">Cache State: <span class="st" style="background:rgba(56,189,248,.1);color:var(--dat)">${fl.es}</span></div>`;
+    
+    // Node headers
+    h += `<div class="fd"><div class="fd-cols">`;
+    d.nodes.forEach((n,i)=>{
+      h += `<div class="fd-col"><div class="nd-badge nd-${d.nt[i]}">${n.replace(/\n/g,'<br>')}</div><div class="nd-lbl">${['Requester','Home','Subordinate','Peer/Target'][i]||''}</div></div>`;
+    });
+    h += `</div><div style="margin-top:.8rem">`;
+    
+    // Steps
+    fl.steps.forEach((st,si)=>{
+      const cc={req:'var(--req)',snp:'var(--snp)',dat:'var(--dat)',rsp:'var(--rsp)',info:'var(--t3)',hni:'var(--hni)'};
+      const col=cc[st.c]||'var(--t3)';
+      const nc=d.nodes.length;
+      const cw=100/nc;
+      const fc=st.f*cw+cw/2;
+      const tc=st.t*cw+cw/2;
+      
+      if(st.f===st.t){
+        h+=`<div class="fs"><div class="fs-num sn-${st.c}" style="left:${fc}%;margin-left:-9px">${si+1}</div><div style="position:absolute;left:${fc}%;transform:translateX(12px);font-size:.64rem;color:${col};font-family:'JetBrains Mono',monospace;white-space:nowrap;font-weight:500">↻ ${st.l}</div></div>`;
+      } else {
+        const lf=Math.min(fc,tc), w=Math.abs(tc-fc), fwd=st.f<st.t;
+        h+=`<div class="fs" style="min-height:44px"><div class="fs-num sn-${st.c}" style="left:${fc}%;margin-left:-9px">${si+1}</div>`;
+        h+=`<div style="position:absolute;left:${lf}%;width:${w}%;top:50%;height:2px;background:${col};${st.c==='info'?'background:none;border-top:2px dashed var(--t3);height:0':''}">`;
+        h+=`<div style="position:absolute;${fwd?'right:-6px':'left:-6px'};top:-4px;width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;${fwd?'border-left:7px solid '+col:'border-right:7px solid '+col}"></div>`;
+        h+=`<div style="position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-family:'JetBrains Mono',monospace;font-size:.6rem;font-weight:600;color:${col};white-space:nowrap;background:var(--s1);padding:0 .3rem">${st.l}</div>`;
+        if(st.s) h+=`<div style="position:absolute;bottom:-14px;left:50%;transform:translateX(-50%);font-size:.52rem;color:var(--t4);white-space:nowrap">${st.s}</div>`;
+        h+=`</div></div>`;
+      }
+    });
+    h+=`</div></div>`;
+    
+    // Details
+    h+=`<div class="sd" style="border-left-color:${({req:'var(--req)',snp:'var(--snp)',dat:'var(--dat)',rsp:'var(--rsp)',hni:'var(--hni)'})[fl.ch]||'var(--rn)'}"><h5>Step-by-Step Breakdown</h5><ol>`;
+    (fl.details||[]).forEach(dd=>{ h+=`<li>${dd}</li>`; });
+    h+=`</ol>`;
+    if(fl.notes) h+=`<div class="note">${fl.notes}</div>`;
+    h+=`</div></div></div></div>`;
+  });
+  
+  m.innerHTML=h;
+}
+
+// ═══════════════════════════════════
+// TOP NAV PAGES
+// ═══════════════════════════════════
+document.getElementById('toplinks').addEventListener('click',e=>{
+  if(e.target.tagName!=='A') return;
+  e.preventDefault();
+  document.querySelectorAll('.topnav-links a').forEach(a=>a.classList.remove('active'));
+  e.target.classList.add('active');
+  const pg=e.target.dataset.page;
+  if(pg==='flows'){document.getElementById('sidebar').style.display='';selectFlow('read');return;}
+  document.getElementById('sidebar').style.display='none';
+  renderStaticPage(pg);
+});
+
+function renderStaticPage(pg){
+  const m=document.getElementById('main');
+  const P={
+overview:`<div class="pg-title">CHI Architecture Overview</div>
+<div class="pg-sub">AMBA 5 Coherent Hub Interface — a packet-based, layered coherency protocol designed from scratch for scalable SoCs from mobile to HPC data centers. Released by Arm in 2013 as a clean-break successor to ACE.</div>
+<div class="brief"><h4>🏗️ Why CHI Was Created</h4>
+<p>ACE (AXI Coherency Extensions) extended AXI for coherence but suffered from scalability limitations. As SoCs grew to dozens of coherent agents, ACE's signal-heavy handshake model became a bottleneck. CHI was designed from the ground up as a <strong>packet-based protocol</strong> with no AXI dependencies, enabling mesh topologies, credit-based flow control, and independent channel operation.</p>
+<p>Key motivations: support for 100+ coherent agents, distributed snoop filtering, near-memory atomics, non-blocking operation under congestion, and power-efficient link management.</p></div>
+<div class="ig">
+<div class="ic" style="border-left:3px solid var(--rn)"><h5 style="color:var(--rn)">Protocol Layer</h5><p>Topmost layer. Defines all transaction types (reads, writes, atomics, snoops, CMOs, DVM). Manages coherence state transitions, cache states (I/SC/UC/SD/UD), protocol-level flow control (Retry/P-Credits), and transaction ordering rules. This is where the "intelligence" of CHI lives.</p></div>
+<div class="ic" style="border-left:3px solid var(--dat)"><h5 style="color:var(--dat)">Network Layer</h5><p>Packetizes protocol messages into fixed-format flits. Adds routing information: SrcID (source node), TgtID (destination node), TxnID (transaction identifier). Topology-independent — the same protocol works across crossbar, ring, or mesh without modification.</p></div>
+<div class="ic" style="border-left:3px solid var(--rsp)"><h5 style="color:var(--rsp)">Link Layer</h5><p>Lowest layer. Provides flit-level flow control via L-Credits (link credits). Manages four independent channels (REQ, SNP, DAT, RSP). Handles LINKACTIVEREQ/ACK handshake for power gating. Ensures deadlock-free channel arbitration.</p></div>
+</div>
+<div class="brief"><h4>🔑 Key Innovations Over ACE</h4>
+<table><thead><tr><th>Feature</th><th>ACE</th><th>CHI</th></tr></thead><tbody>
+<tr><td>Interface Model</td><td>Signal-level, AXI-based</td><td>Packet-based flits, independent of AXI</td></tr>
+<tr><td>Flow Control</td><td>VALID/READY handshake (can stall)</td><td>Credit-based L-Credits (non-blocking)</td></tr>
+<tr><td>Channels</td><td>5 AXI channels + 3 snoop channels</td><td>4 unified channels (REQ, SNP, DAT, RSP)</td></tr>
+<tr><td>Topology</td><td>Limited (bus/crossbar)</td><td>Any topology (crossbar, ring, mesh)</td></tr>
+<tr><td>Congestion</td><td>Backpressure can block</td><td>Retry + P-Credits prevent deadlock</td></tr>
+<tr><td>Atomics</td><td>Not supported</td><td>8 ALU ops + Swap + CAS at HN/SN</td></tr>
+<tr><td>Cache Stashing</td><td>Not supported</td><td>StashOnce + SnpStash (CHI-B+)</td></tr>
+<tr><td>Direct Transfers</td><td>Limited</td><td>DMT, DCT, DWT — peer-to-peer data</td></tr>
+<tr><td>Memory Tagging</td><td>Not supported</td><td>MTE support (CHI-E+)</td></tr>
+<tr><td>Parity</td><td>Not supported</td><td>Interface parity (CHI-D+) for safety</td></tr>
+</tbody></table></div>
+<div class="brief"><h4>📡 System Components</h4>
+<table><thead><tr><th>Node</th><th>Type</th><th>Function</th><th>Example</th></tr></thead><tbody>
+<tr><td><strong>RN-F</strong></td><td>Request</td><td>Fully coherent. Has caches, snoopable, DVM-capable.</td><td>CPU cluster, GPU</td></tr>
+<tr><td><strong>RN-D</strong></td><td>Request</td><td>DVM-capable I/O agent. Limited coherency.</td><td>I/O coherent master w/ DVM</td></tr>
+<tr><td><strong>RN-I</strong></td><td>Request</td><td>I/O coherent, no snooping, no DVM.</td><td>DMA, NIC, PCIe RC</td></tr>
+<tr><td><strong>HN-F</strong></td><td>Home</td><td>Coherent home. Snoop Filter + SLC. PoC/PoS.</td><td>In interconnect (CMN XP)</td></tr>
+<tr><td><strong>HN-I</strong></td><td>Home</td><td>I/O home. No SF, no SLC. Pass-through ordering.</td><td>Device region handler</td></tr>
+<tr><td><strong>SN-F</strong></td><td>Subordinate</td><td>Memory controller. Provides/accepts data.</td><td>DMC-620 (DDR)</td></tr>
+<tr><td><strong>SN-I</strong></td><td>Subordinate</td><td>Peripheral/device endpoint.</td><td>UART, SPI, PCIe EP</td></tr>
+<tr><td><strong>MN</strong></td><td>Misc</td><td>DVM operations. TLBI broadcast + collect.</td><td>In interconnect</td></tr>
+</tbody></table></div>
+<div class="brief"><h4>🗺️ System Address Map (SAM)</h4>
+<p>Every RN contains a SAM that maps physical address ranges to Home Nodes. When an RN generates a request, the SAM determines which HN owns that address. HN-F for cacheable/coherent regions, HN-I for device/non-cacheable regions. Each byte of address space maps to exactly one HN.</p>
+<p>Similarly, HN-F/HN-I nodes have a SAM to determine which SN-F/SN-I serves as the endpoint for memory/device access within their managed address range.</p></div>`,
+
+channels:`<div class="pg-title">Channels & Flit Structure</div>
+<div class="pg-sub">CHI uses four independent, credit-controlled channels. Each carries a specific message class. Independence prevents deadlocks and enables parallel operation.</div>
+<div class="ig">
+<div class="ic" style="border-top:3px solid var(--req)"><h5 style="color:var(--req)">REQ — Request Channel</h5><p><strong>Direction:</strong> RN→HN, HN→SN</p><p><strong>Carries:</strong> All transaction requests — reads, writes, atomics, CMOs, DVM, evictions.</p><p><strong>Key flit fields:</strong></p><ul><li><code>Opcode</code> — Transaction type (ReadShared, WriteBackFull, etc.)</li><li><code>Addr[48+]</code> — Physical address</li><li><code>SrcID</code> — Source Node ID</li><li><code>TxnID</code> — Transaction ID (unique per source)</li><li><code>Size</code> — Data size (1B to 64B)</li><li><code>MemAttr</code> — Memory attributes (cacheable, device, allocate hints)</li><li><code>SnpAttr</code> — Snoopable or non-snoopable</li><li><code>Order</code> — Ordering requirements (2 bits)</li><li><code>AllowRetry</code> — Can this request be retried?</li><li><code>PCrdType</code> — Protocol Credit type (for retried requests)</li><li><code>ExpCompAck</code> — Expect CompAck from requester</li><li><code>Excl</code> — Exclusive access request</li><li><code>LikelyShared</code> — Hint: line likely shared by others</li></ul><p>Flit width: ~88-120 bits (configuration-dependent)</p></div>
+<div class="ic" style="border-top:3px solid var(--snp)"><h5 style="color:var(--snp)">SNP — Snoop Channel</h5><p><strong>Direction:</strong> HN→RN-F only (never to RN-I, SN)</p><p><strong>Carries:</strong> Coherence snoop requests from the Home Node.</p><p><strong>Key flit fields:</strong></p><ul><li><code>Opcode</code> — Snoop type (SnpShared, SnpUnique, etc.)</li><li><code>Addr</code> — Target address</li><li><code>SrcID</code> — HN's Node ID</li><li><code>TxnID</code> — Transaction ID at HN</li><li><code>FwdNID</code> — For DCT: forward data to this Node ID</li><li><code>FwdTxnID</code> — For DCT: use this TxnID when forwarding</li><li><code>RetToSrc</code> — Also return data to HN (in addition to forward)</li><li><code>DoNotGoToSD</code> — Snoopee must not transition to SD</li></ul><p>Flit width: ~70-90 bits</p></div>
+<div class="ic" style="border-top:3px solid var(--dat)"><h5 style="color:var(--dat)">DAT — Data Channel</h5><p><strong>Direction:</strong> Bidirectional (all node types)</p><p><strong>Carries:</strong> All data payloads — read data, write data, snoop data, atomic data.</p><p><strong>Key flit fields:</strong></p><ul><li><code>Opcode</code> — Data type (CompData, CopyBackWrData, SnpRespData, etc.)</li><li><code>Data[128/256/512]</code> — Cache line data payload</li><li><code>BE[16/32/64]</code> — Byte Enable mask</li><li><code>SrcID, TxnID</code> — Identification</li><li><code>HomeNID</code> — Home Node ID (for CompAck routing)</li><li><code>DBID</code> — Data Buffer ID at receiver</li><li><code>Resp</code> — Cache state (I, SC, UC, SD, UD)</li><li><code>RespErr</code> — Error status (OK, EXOK, DERR, NDERR)</li><li><code>DataID, CCID</code> — Data chunk identification</li><li><code>Poison</code> — Per-64-bit data poisoning (CHI-B+)</li><li><code>DataCheck</code> — Data integrity check (CHI-D+)</li></ul><p>Flit width: 128/256/512-bit data + ~60 bits control</p></div>
+<div class="ic" style="border-top:3px solid var(--rsp)"><h5 style="color:var(--rsp)">RSP — Response Channel</h5><p><strong>Direction:</strong> Bidirectional</p><p><strong>Carries:</strong> Completions, acknowledgements, retry, credits.</p><p><strong>Key flit fields:</strong></p><ul><li><code>Opcode</code> — Response type (Comp, CompAck, RetryAck, etc.)</li><li><code>SrcID, TxnID</code> — Identification</li><li><code>DBID</code> — Data Buffer ID</li><li><code>RespErr</code> — Error status</li><li><code>Resp</code> — Cache state for state-changing responses</li><li><code>PCrdType</code> — Protocol Credit type (for PCrdGrant)</li><li><code>FwdState</code> — State forwarded in DCT</li></ul><p>Flit width: ~48-60 bits</p></div>
+</div>
+<div class="brief"><h4>🔄 Link Credit (L-Credit) Flow Control</h4>
+<p>Each channel operates with its own independent credit pool. The receiver advertises available buffer slots to the sender using L-Credits. A sender can only transmit a flit when it holds a credit for that channel. When the receiver processes a flit and frees a slot, it returns a credit via <code>LCRDV</code>.</p>
+<p><strong>Per-channel signals:</strong> <code>TXFLITV</code> (flit valid), <code>TXFLIT[W:0]</code> (flit payload), <code>TXLCRDV</code> (credit return). This is fundamentally different from AXI's VALID/READY handshake — credits prevent backpressure propagation.</p>
+</div>
+<div class="brief"><h4>📋 Channel → Node Interface Mapping</h4>
+<table><thead><tr><th>Node</th><th>TX (Outbound)</th><th>RX (Inbound)</th></tr></thead><tbody>
+<tr><td><strong>RN-F</strong></td><td>TXREQ, TXDAT, TXRSP</td><td>RXRSP, RXDAT, RXSNP</td></tr>
+<tr><td><strong>HN-F</strong></td><td>TXSNP, TXDAT, TXRSP</td><td>RXREQ, RXDAT, RXRSP</td></tr>
+<tr><td><strong>HN-I</strong></td><td>TXDAT, TXRSP</td><td>RXREQ, RXDAT</td></tr>
+<tr><td><strong>SN-F</strong></td><td>TXDAT, TXRSP</td><td>RXREQ</td></tr>
+<tr><td><strong>SN-I</strong></td><td>TXDAT, TXRSP</td><td>RXREQ</td></tr>
+</tbody></table></div>`,
+
+states:`<div class="pg-title">Cache Line States</div>
+<div class="pg-sub">CHI uses an extended MOESI-like cache coherency model with explicit Unique/Shared and Clean/Dirty dimensions. Five stable states plus transient states during pending operations.</div>
+<div class="ig">
+<div class="ic" style="border-left:3px solid var(--t3);text-align:center"><h5 style="font-family:'Instrument Serif',serif;font-size:2.2rem;color:var(--t3)">I</h5><h5>Invalid</h5><p>Line not present. Must fetch on any access. Default state for all lines not in cache.</p></div>
+<div class="ic" style="border-left:3px solid var(--rn);text-align:center"><h5 style="font-family:'Instrument Serif',serif;font-size:2.2rem;color:var(--rn)">SC</h5><h5>Shared Clean</h5><p>Valid, readable copy. Other caches may also hold copies. Memory is up-to-date. Can silently evict (or use Evict for SF update). Cannot write without upgrade.</p></div>
+<div class="ic" style="border-left:3px solid var(--dat);text-align:center"><h5 style="font-family:'Instrument Serif',serif;font-size:2.2rem;color:var(--dat)">UC</h5><h5>Unique Clean</h5><p>Only copy in the system. Memory is up-to-date. Can silently evict. Can transition to UD on write (no coherence traffic needed). "Best clean state" to have.</p></div>
+<div class="ic" style="border-left:3px solid var(--rsp);text-align:center"><h5 style="font-family:'Instrument Serif',serif;font-size:2.2rem;color:var(--rsp)">SD</h5><h5>Shared Dirty</h5><p>Valid copy, others may share. THIS cache must writeback on eviction — it holds "dirty ownership." Memory is stale. Unique to CHI (not in basic MOESI).</p></div>
+<div class="ic" style="border-left:3px solid var(--snp);text-align:center"><h5 style="font-family:'Instrument Serif',serif;font-size:2.2rem;color:var(--snp)">UD</h5><h5>Unique Dirty</h5><p>Only copy in system. Modified. MUST writeback on eviction. Full ownership — can read/write freely. "Best state" for a writer.</p></div>
+<div class="ic" style="border-left:3px solid var(--warn);text-align:center"><h5 style="font-family:'Instrument Serif',serif;font-size:2.2rem;color:var(--warn)">UDP</h5><h5>Unique Dirty Partial</h5><p>(CHI-B+) Only some bytes are valid/dirty. Result of partial stores without prior read. Must merge or writeback partial data. Uses BE mask to track valid bytes.</p></div>
+</div>
+<div class="brief"><h4>State Transition Summary</h4>
+<table><thead><tr><th>From</th><th>To</th><th>Trigger</th><th>Data Transfer?</th></tr></thead><tbody>
+<tr><td>I</td><td>SC</td><td>ReadShared (hit at peer or memory)</td><td>Yes (read data)</td></tr>
+<tr><td>I</td><td>UC</td><td>ReadShared (sole copy, no other sharers)</td><td>Yes (read data)</td></tr>
+<tr><td>I</td><td>UD</td><td>ReadUnique (exclusive ownership)</td><td>Yes (read data)</td></tr>
+<tr><td>SC</td><td>UC</td><td>CleanUnique (upgrade after peers invalidated)</td><td>No (dataless)</td></tr>
+<tr><td>SC</td><td>UD</td><td>CleanUnique → local write</td><td>No (dataless + local)</td></tr>
+<tr><td>UC</td><td>UD</td><td>Local store (write to unique clean line)</td><td>No (local only)</td></tr>
+<tr><td>UD</td><td>SC</td><td>SnpShared (downgrade, keep dirty → SD at snoopee)</td><td>No (at this node)</td></tr>
+<tr><td>UD</td><td>SD</td><td>SnpShared (this node becomes SD, keeps dirty)</td><td>Yes (if data forwarded)</td></tr>
+<tr><td>UD</td><td>I</td><td>WriteBackFull (eviction) or SnpUnique</td><td>Yes (writeback or snoop data)</td></tr>
+<tr><td>SD</td><td>SC</td><td>WriteCleanFull (push dirty to SLC)</td><td>Yes (push data)</td></tr>
+<tr><td>SD</td><td>I</td><td>WriteBackFull or SnpCleanInvalid</td><td>Yes (writeback)</td></tr>
+<tr><td>SC/UC</td><td>I</td><td>Evict, SnpUnique, SnpMakeInvalid</td><td>No (clean discard)</td></tr>
+</tbody></table></div>`,
+
+fields:`<div class="pg-title">Key Flit Fields Reference</div>
+<div class="pg-sub">Detailed reference for the most important fields across all CHI flit types.</div>
+<div class="brief"><h4>📝 Request Flit Fields</h4>
+<table><thead><tr><th>Field</th><th>Bits</th><th>Description</th></tr></thead><tbody>
+<tr><td><code>Opcode</code></td><td>6-7</td><td>Transaction type identifier</td></tr>
+<tr><td><code>Addr</code></td><td>44-52</td><td>Physical address (aligned to cache line for snoopable)</td></tr>
+<tr><td><code>SrcID</code></td><td>7-11</td><td>Source Node ID — who sent this request</td></tr>
+<tr><td><code>TxnID</code></td><td>8-12</td><td>Transaction ID — unique per SrcID for tracking</td></tr>
+<tr><td><code>ReturnNID</code></td><td>7-11</td><td>For DMT: where SN should send data directly</td></tr>
+<tr><td><code>ReturnTxnID</code></td><td>8-12</td><td>For DMT: which TxnID to use when returning</td></tr>
+<tr><td><code>Size</code></td><td>3</td><td>Data size: 1, 2, 4, 8, 16, 32, or 64 bytes</td></tr>
+<tr><td><code>MemAttr</code></td><td>4</td><td>Memory attributes: EWA (Early Write Ack), Device, Cacheable, Allocate</td></tr>
+<tr><td><code>SnpAttr</code></td><td>1</td><td>0=Non-snoopable, 1=Snoopable</td></tr>
+<tr><td><code>Order</code></td><td>2</td><td>00=None, 01=RequestAccepted, 10=EndpointOrder, 11=OrderedWriteObs</td></tr>
+<tr><td><code>AllowRetry</code></td><td>1</td><td>1=HN may retry this request</td></tr>
+<tr><td><code>PCrdType</code></td><td>4</td><td>Protocol Credit type (used after RetryAck)</td></tr>
+<tr><td><code>ExpCompAck</code></td><td>1</td><td>1=HN should expect CompAck from requester</td></tr>
+<tr><td><code>Excl</code></td><td>1</td><td>1=Exclusive access (for LDXR/STXR patterns)</td></tr>
+<tr><td><code>LikelyShared</code></td><td>1</td><td>Hint: line is likely shared — HN may optimize snoop strategy</td></tr>
+<tr><td><code>QoS</code></td><td>4</td><td>Quality of Service priority (0-15)</td></tr>
+<tr><td><code>LPID</code></td><td>5</td><td>Logical Processor ID within a multi-threaded RN</td></tr>
+</tbody></table></div>
+<div class="brief"><h4>📝 Snoop Flit Fields</h4>
+<table><thead><tr><th>Field</th><th>Description</th></tr></thead><tbody>
+<tr><td><code>Opcode</code></td><td>Snoop type (SnpShared, SnpUnique, SnpSharedFwd, etc.)</td></tr>
+<tr><td><code>Addr</code></td><td>Target cache line address</td></tr>
+<tr><td><code>SrcID</code></td><td>Home Node's ID</td></tr>
+<tr><td><code>TxnID</code></td><td>Transaction ID at the Home Node</td></tr>
+<tr><td><code>FwdNID</code></td><td>For DCT: Node ID to forward data to</td></tr>
+<tr><td><code>FwdTxnID</code></td><td>For DCT: TxnID to use when forwarding data</td></tr>
+<tr><td><code>RetToSrc</code></td><td>1=Also return data to HN (in addition to forwarding)</td></tr>
+<tr><td><code>DoNotGoToSD</code></td><td>1=Snoopee must not transition to SD state</td></tr>
+<tr><td><code>NSE</code></td><td>Non-secure access extension</td></tr>
+</tbody></table></div>
+<div class="brief"><h4>📝 MemAttr Encoding</h4>
+<table><thead><tr><th>MemAttr[3:0]</th><th>Type</th><th>Bufferable?</th><th>Cacheable?</th><th>Allocate?</th></tr></thead><tbody>
+<tr><td>0b0000</td><td>Device nGnRnE</td><td>No</td><td>No</td><td>No</td></tr>
+<tr><td>0b0001</td><td>Device nGnRE</td><td>No</td><td>No</td><td>No</td></tr>
+<tr><td>0b0010</td><td>Device nGRE</td><td>No</td><td>No</td><td>No</td></tr>
+<tr><td>0b0011</td><td>Device GRE</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td>0b0101</td><td>Normal Non-Cacheable</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td>0b1111</td><td>Write-Back, Alloc R+W</td><td>Yes</td><td>Yes</td><td>Both</td></tr>
+</tbody></table></div>`,
+
+ordering:`<div class="pg-title">Transaction Ordering</div>
+<div class="pg-sub">CHI provides flexible ordering through the Order field and CompAck mechanism. Critical for correct device driver behavior and multi-processor memory ordering.</div>
+<div class="brief"><h4>Order Field Encoding</h4>
+<table><thead><tr><th>Value</th><th>Name</th><th>Guarantee</th><th>Use Case</th></tr></thead><tbody>
+<tr><td>0b00</td><td>No Order</td><td>No ordering guarantees</td><td>Normal cacheable accesses</td></tr>
+<tr><td>0b01</td><td>Request Accepted</td><td>HN sends ReadReceipt → ordering point established</td><td>Device reads after writes</td></tr>
+<tr><td>0b10</td><td>Request Order / Endpoint</td><td>Transaction ordered at endpoint (SN)</td><td>Device command-status patterns</td></tr>
+<tr><td>0b11</td><td>OWO (Ordered Write Obs)</td><td>Write observed by ALL agents before completion</td><td>Barrier-like writes</td></tr>
+</tbody></table></div>
+<div class="brief"><h4>CompAck Ordering</h4>
+<p>When <code>ExpCompAck=1</code>, HN maintains an ordering hazard entry for the address until CompAck is received from the requester. This prevents a race condition where HN might send a snoop for the same address before the requester has processed the data from the current transaction. CompAck is the mechanism that ensures sequential consistency at the protocol level.</p>
+<p><strong>Timeline:</strong> HN sends CompData → RN processes data, updates cache → RN sends CompAck → HN releases hazard → subsequent snoops to same address can now proceed.</p></div>`,
+
+qos:`<div class="pg-title">Quality of Service (QoS)</div>
+<div class="pg-sub">CHI provides hardware-level QoS to manage resource allocation in shared systems.</div>
+<div class="brief"><h4>QoS Field</h4>
+<p>Every flit carries a 4-bit <code>QoS</code> field (values 0-15), providing 16 priority levels. Higher values receive preferential treatment at arbitration points (interconnect switches, HN buffers, SN queues).</p>
+<table><thead><tr><th>Mechanism</th><th>Description</th></tr></thead><tbody>
+<tr><td>QoS-based arbitration</td><td>Higher QoS transactions win at arbiter when competing for shared resources</td></tr>
+<tr><td>QoS-based buffer allocation</td><td>HN/SN can reserve buffer slots for high-priority traffic</td></tr>
+<tr><td>RetryAck QoS</td><td>When retrying, high-QoS requests get PCrdGrant sooner</td></tr>
+<tr><td>MPAM (CHI-D+)</td><td>Memory Partitioning and Monitoring — carries partition IDs for workload isolation</td></tr>
+</tbody></table></div>`,
+
+errors:`<div class="pg-title">Error Handling & RAS</div>
+<div class="pg-sub">CHI provides comprehensive error reporting for reliable system operation.</div>
+<div class="brief"><h4>RespErr Field</h4>
+<table><thead><tr><th>Value</th><th>Name</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>0b00</td><td>OK</td><td>No error. Normal completion.</td></tr>
+<tr><td>0b01</td><td>EXOK</td><td>Exclusive access successful (LDXR/STXR passed).</td></tr>
+<tr><td>0b10</td><td>DERR</td><td>Data error. Data is present but corrupt. May be poisoned.</td></tr>
+<tr><td>0b11</td><td>NDERR</td><td>Non-data error. Access fault, decode error, protocol violation.</td></tr>
+</tbody></table></div>
+<div class="brief"><h4>Data Poisoning (CHI-B+)</h4>
+<p>CHI supports <code>Poison</code> bits at 64-bit granularity in the DAT flit. When a data error is detected (ECC failure at memory, parity error on link), the affected 64-bit chunk is marked as poisoned rather than immediately raising a fault.</p>
+<p>Poisoned data propagates through the cache hierarchy normally. An error is raised only when the poisoned data is actually consumed by a processor instruction. This "deferred error" model allows the system to continue operating even with localized corruption — essential for server RAS (Reliability, Availability, Serviceability).</p></div>
+<div class="brief"><h4>DataCheck (CHI-D+)</h4>
+<p>Interface parity extension for automotive/safety (ISO 26262). Adds parity bits over all flit fields to detect single-bit transmission errors on interconnect links. Used by safety-critical processors like Cortex-A78AE.</p></div>`,
+
+exclusive:`<div class="pg-title">Exclusive Accesses</div>
+<div class="pg-sub">Hardware support for load-linked/store-conditional (LDXR/STXR) synchronization primitives.</div>
+<div class="brief"><h4>Exclusive Monitor Flow</h4>
+<p>CHI supports exclusive access sequences for implementing spinlocks and atomic primitives at the software level.</p>
+<table><thead><tr><th>Step</th><th>Transaction</th><th>Description</th></tr></thead><tbody>
+<tr><td>1</td><td>ReadShared (Excl=1)</td><td>Exclusive load. HN registers an exclusive monitor for this {address, SrcID, LPID}.</td></tr>
+<tr><td>2</td><td>CleanUnique (Excl=1)</td><td>Exclusive store attempt. HN checks the monitor.</td></tr>
+<tr><td>3a</td><td>Comp (RespErr=EXOK)</td><td>Monitor intact → exclusive succeeded. Store can proceed.</td></tr>
+<tr><td>3b</td><td>Comp (RespErr=OK)</td><td>Monitor broken (another agent intervened) → exclusive failed. Software must retry.</td></tr>
+</tbody></table>
+<p style="margin-top:.5rem">The exclusive monitor at HN is cleared (broken) when any other agent accesses the same cache line — this is how inter-processor synchronization is detected.</p></div>`,
+
+topology:`<div class="pg-title">Interconnect Topologies</div>
+<div class="pg-sub">CHI is topology-independent — the same protocol works across different physical interconnect architectures.</div>
+<div class="ig">
+<div class="ic" style="border-left:3px solid var(--rn)"><h5>✚ Crossbar</h5><p>Full connectivity. Any-to-any in one cycle. Lowest latency. Wire count O(N²). Best for small systems (4-8 nodes). Example: Simple mobile SoCs.</p></div>
+<div class="ic" style="border-left:3px solid var(--dat)"><h5>◯ Ring</h5><p>Nodes on a ring. Latency O(N). Good wiring efficiency for medium systems. Naturally ordered. Example: CCI-500/550.</p></div>
+<div class="ic" style="border-left:3px solid var(--rsp)"><h5>⊞ Mesh</h5><p>2D grid of crosspoints (XPs). Latency O(√N). Highest bandwidth and scalability. Dominant in server/HPC. Example: CMN-600/700.</p></div>
+</div>
+<div class="brief"><h4>CMN-600/700 Mesh Architecture</h4>
+<p>Arm's CoreLink CMN is the primary CHI interconnect IP. Uses a 2D mesh of crosspoints (XPs), each with up to 2 device ports.</p>
+<table><thead><tr><th>Component</th><th>Attachment</th><th>Function</th></tr></thead><tbody>
+<tr><td>XP (CrossPoint)</td><td>Mesh node</td><td>Switch/router. Routes flits between mesh neighbors and local ports.</td></tr>
+<tr><td>RN-F port</td><td>CPU cluster</td><td>4× Cortex-A78 per cluster, L2 cache, connected to XP.</td></tr>
+<tr><td>HN-F</td><td>Embedded in XP</td><td>Each XP has an HN-F managing a slice of the address space. Contains SLC + SF.</td></tr>
+<tr><td>SN-F port</td><td>DDR controller</td><td>DMC-620/DMC-400 connecting to DDR4/DDR5.</td></tr>
+<tr><td>RN-I port</td><td>I/O agents</td><td>PCIe RC, NIC, GPU (if I/O coherent).</td></tr>
+</tbody></table></div>`,
+
+revisions:`<div class="pg-title">Specification Revisions: CHI-A through CHI-F</div>
+<div class="pg-sub">CHI has evolved through six major issues, each adding features for new markets and use cases.</div>
+<div class="ig">
+<div class="ic" style="border-left:3px solid var(--rn)"><h5 style="color:var(--rn)">CHI-A (2014)</h5><p>Initial release. Core protocol: 3 layers, 4 channels, 5 cache states (I/SC/UC/SD/UD), DMT/DCT/DWT, Retry/P-Credits, QoS, exclusive accesses, DVM, error handling. Used by Cortex-A57/A53 + CCN-504.</p></div>
+<div class="ic" style="border-left:3px solid var(--dat)"><h5 style="color:var(--dat)">CHI-B (2017)</h5><p>Major feature addition: Atomic operations (8 ALU ops + Swap + CAS), Cache Stashing (StashOnce, SnpStash), Partial/Empty states (UDP, UCE), WriteEvictFull, PrefetchTgt, ReadOnceMakeInvalid, Poison bits.</p></div>
+<div class="ic" style="border-left:3px solid var(--rsp)"><h5 style="color:var(--rsp)">CHI-C (2018)</h5><p>Refinements: Enhanced ordering semantics, additional snoop optimizations, protocol flow improvements, edge-case clarifications. Adopted by Cortex-A76 generation.</p></div>
+<div class="ic" style="border-left:3px solid var(--snp)"><h5 style="color:var(--snp)">CHI-D (2019)</h5><p>Safety + partitioning: Interface parity (ISO 26262), MPAM (Memory Partitioning and Monitoring), enhanced RAS features. Used by Cortex-A78AE for automotive.</p></div>
+<div class="ic" style="border-left:3px solid var(--warn)"><h5 style="color:var(--warn)">CHI-E (2020)</h5><p>Performance + features: MTE (Memory Tagging Extension), replicated channels, multiple interfaces, WriteUniqueZero, MakeReadUnique, ReadPreferUnique, separated Comp+Data, enhanced stashing.</p></div>
+<div class="ic" style="border-left:3px solid var(--t1)"><h5>CHI-F (2022+)</h5><p>Latest: Further transaction optimizations, enhanced C2C chiplet preparation, advanced QoS refinements, protocol enhancements for next-gen Neoverse/Cortex platforms.</p></div>
+</div>
+<div class="brief"><h4>CHI C2C — Chiplet Extension</h4>
+<p>Released alongside CHI-F. Extends on-chip CHI protocol for die-to-die transport over UCIe or similar links. Defines packetization of CHI flits for cross-chiplet coherency, credit-based flow control over C2C links, and property exchange for initialization. Enables coherent SMP across multiple chiplets.</p></div>`,
+  };
+  m.innerHTML=P[pg]||'<div class="pg-title">Page not found</div>';
+}
+
+// ═══════════════════════════════════
+// INIT
+// ═══════════════════════════════════
+buildSidebar();
+selectFlow('read');
+</script>
+</body>
+</html>
